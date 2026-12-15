@@ -70,7 +70,6 @@ export default function Home() {
 
       <View style={styles.actions}>
         <Button label="Log today" onPress={logToday} />
-        <Button label="Manage periods" variant="plain" onPress={() => router.push('/periods')} />
       </View>
     </ScrollView>
   );
@@ -129,7 +128,7 @@ function Cycle({
         <Text style={[type.callout, { color: c.muted }]}>Confidence: {prediction.confidence}</Text>
         {late && (
           <Text style={[type.callout, { color: c.predicted, textAlign: 'center' }]}>
-            Late or not logged yet. Add it in Manage periods once it starts.
+            Late or not logged yet. Add it from the Calendar once it starts.
           </Text>
         )}
       </View>
