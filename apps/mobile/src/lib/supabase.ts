@@ -1,0 +1,66 @@
+import type { Database } from '@owluna/shared';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { createClient } from '@supabase/supabase-js';
+import { AESEncryptionKey, AESSealedData, aesDecryptAsync, aesEncryptAsync } from 'expo-crypto';
+import * as SecureStore from 'expo-secure-store';
+import { AppState, Platform } from 'react-native';
+
+const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
+const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+if (!url || !key) {
+  throw new Error('Set EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY in apps/mobile/.env');
+}
+
+// Escapes non-ASCII as \uXXXX, which keeps the stored JSON valid, so each char is one byte
+// and we need neither TextEncoder nor TextDecoder.
+const toBytes = (json: string) =>
+  Uint8Array.from(
+    json.replace(/[^\x00-\x7f]/g, (ch) => `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`),
+    (ch) => ch.charCodeAt(0),
+  );
+
+const keyName = (name: string) => `${name}.key`;
+
+// The session is AES-GCM encrypted in AsyncStorage and only its key goes to the Android
+// Keystore, because a session is larger than SecureStore is meant to hold.
+const encryptedStorage = {
+  async getItem(name: string) {
+    const [sealed, hex] = await Promise.all([AsyncStorage.getItem(name), SecureStore.getItemAsync(keyName(name))]);
+    if (!sealed || !hex) return null;
+    try {
+      const bytes = await aesDecryptAsync(AESSealedData.fromCombined(sealed), await AESEncryptionKey.import(hex, 'hex'));
+      return String.fromCharCode(...bytes);
+    } catch {
+      return null; // key and data no longer match, e.g. after a reinstall: treat as signed out
+    }
+  },
+  async setItem(name: string, value: string) {
+    const secret = await AESEncryptionKey.generate();
+    const sealed = await aesEncryptAsync(toBytes(value), secret);
+    await SecureStore.setItemAsync(keyName(name), await secret.encoded('hex'));
+    await AsyncStorage.setItem(name, (await sealed.combined('base64')) as string);
+  },
+  async removeItem(name: string) {
+    await Promise.all([AsyncStorage.removeItem(name), SecureStore.deleteItemAsync(keyName(name))]);
+  },
+};
+
+const native = Platform.OS !== 'web';
+
+export const supabase = createClient<Database>(url, key, {
+  auth: {
+    // The web preview keeps the default localStorage, since SecureStore does not exist there.
+    ...(native && { storage: encryptedStorage }),
+    autoRefreshToken: true,
+    persistSession: true,
+    detectSessionInUrl: false,
+  },
+});
+
+// Refresh tokens only while the app is in front, as Supabase recommends for React Native.
+if (native) {
+  AppState.addEventListener('change', (state) => {
+    if (state === 'active') supabase.auth.startAutoRefresh();
+    else supabase.auth.stopAutoRefresh();
+  });
+}
