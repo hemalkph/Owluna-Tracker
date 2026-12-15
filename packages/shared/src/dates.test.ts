@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { addDays, daysBetween, toLocalDateKey } from './dates';
+import { addDays, daysBetween, formatDateKey, formatDateRange, isDateKey, toLocalDateKey } from './dates';
 
 test('toLocalDateKey uses Colombo date, not UTC', () => {
   // 2026-03-02 01:00 in Colombo = 2026-03-01 19:30 UTC
@@ -25,4 +25,19 @@ test('daysBetween', () => {
 test('malformed date keys throw instead of producing NaN', () => {
   expect(() => addDays('2026-1-5', 1)).toThrow('Invalid date key');
   expect(() => daysBetween('2026-02-30', '2026-03-01')).toThrow('Invalid date key');
+});
+
+test('isDateKey accepts real dates only', () => {
+  expect(isDateKey('2026-12-15')).toBe(true);
+  expect(isDateKey('2026-02-30')).toBe(false);
+  expect(isDateKey('../etc')).toBe(false);
+});
+
+test('formatDateKey shows the calendar date in any host timezone', () => {
+  expect(formatDateKey('2026-12-15', { weekday: 'long', day: 'numeric', month: 'long' })).toBe('Tuesday 15 December');
+});
+
+test('formatDateRange spans the new year and collapses one day', () => {
+  expect(formatDateRange('2026-12-28', '2027-01-01')).toBe('28 Dec – 1 Jan');
+  expect(formatDateRange('2026-12-28', '2026-12-28')).toBe('28 Dec');
 });
