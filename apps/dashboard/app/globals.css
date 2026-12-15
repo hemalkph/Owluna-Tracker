@@ -1,0 +1,28 @@
+@import "tailwindcss";
+
+/* Colour values come from @owluna/shared tokens (injected in app/layout.tsx). */
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-primary: var(--primary);
+  --color-on-primary: var(--onPrimary);
+  --color-accent: var(--accent);
+  --color-accent-tint: var(--accentTint);
+  --color-accent-strong: var(--accentStrong);
+  --color-period: var(--period);
+  --color-period-tint: var(--periodTint);
+  --color-predicted: var(--predicted);
+  --color-success: var(--success);
+  --color-success-tint: var(--successTint);
+  --color-error: var(--error);
+  --color-border: var(--border);
+  --font-display: var(--font-lora);
+  --font-sans: var(--font-nunito-sans);
+}
+
+body {
+  background: var(--background);
+  color: var(--text);
+}
