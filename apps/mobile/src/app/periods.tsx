@@ -1,10 +1,11 @@
 import { daysBetween, formatDateKey, formatDateRange, radius, spacing, toLocalDateKey, type DateKey } from '@owluna/shared';
 import { ChevronRight } from 'lucide-react-native';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { DateField } from '@/components/date-field';
+import { confirm } from '@/lib/confirm';
 import { saveErrorMessage, useDeletePeriod, usePeriods, useSavePeriod, type Period } from '@/lib/queries';
 import { useProfile } from '@/lib/session';
 import { type, useColors } from '@/lib/theme';
@@ -68,18 +69,6 @@ function PeriodRow({ period, onPress }: { period: Period; onPress: () => void })
       <ChevronRight color={c.muted} />
     </Pressable>
   );
-}
-
-function confirm(title: string, message: string, action: string, onConfirm: () => void) {
-  // Alert does nothing on the web preview, so fall back to the browser's own dialog there.
-  if (Platform.OS === 'web') {
-    if (window.confirm(`${title}\n\n${message}`)) onConfirm();
-    return;
-  }
-  Alert.alert(title, message, [
-    { text: 'Cancel', style: 'cancel' },
-    { text: action, style: 'destructive', onPress: onConfirm },
-  ]);
 }
 
 function PeriodForm({ period, onDone }: { period: Period | null; onDone: () => void }) {

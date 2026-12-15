@@ -1,9 +1,8 @@
 import { Tabs } from 'expo-router';
-import { CalendarDays, House } from 'lucide-react-native';
+import { CalendarDays, House, Mail, Settings } from 'lucide-react-native';
 
 import { useColors } from '@/lib/theme';
 
-// Notes and Settings join in Task 7.
 export default function TabsLayout() {
   const c = useColors();
   return (
@@ -20,6 +19,11 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="calendar"
         options={{ title: 'Calendar', tabBarIcon: ({ color, size }) => <CalendarDays color={color} size={size} /> }}
+      />
+      <Tabs.Screen name="notes" options={{ title: 'Notes', tabBarIcon: ({ color, size }) => <Mail color={color} size={size} /> }} />
+      <Tabs.Screen
+        name="settings"
+        options={{ title: 'Settings', tabBarIcon: ({ color, size }) => <Settings color={color} size={size} /> }}
       />
     </Tabs>
   );

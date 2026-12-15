@@ -10,12 +10,13 @@ import {
   toLocalDateKey,
 } from '@owluna/shared';
 import { router } from 'expo-router';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ChevronRight, Heart } from 'lucide-react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle } from 'react-native-svg';
 
 import { Button } from '@/components/button';
-import { toEntries, usePeriods } from '@/lib/queries';
+import { toEntries, useNotes, usePartner, usePeriods } from '@/lib/queries';
 import { useProfile } from '@/lib/session';
 import { type, useColors } from '@/lib/theme';
 
@@ -70,8 +71,36 @@ export default function Home() {
 
       <View style={styles.actions}>
         <Button label="Log today" onPress={logToday} />
+        <Button
+          label="I need you"
+          variant="tint"
+          icon={<Heart color={c.text} size={20} />}
+          onPress={() => router.push('/care')}
+        />
       </View>
+
+      <UnreadNotes />
     </ScrollView>
+  );
+}
+
+function UnreadNotes() {
+  const c = useColors();
+  const notes = useNotes();
+  const partner = usePartner();
+  const unread = notes.data?.filter((n) => !n.readAt).length ?? 0;
+  if (!unread) return null;
+  const who = partner.data?.status === 'active' && partner.data.name ? partner.data.name : 'your partner';
+  const label = `${unread} new ${unread === 1 ? 'note' : 'notes'} from ${who}`;
+  return (
+    <Pressable
+      role="button"
+      accessibilityLabel={`${label}. Open Notes`}
+      onPress={() => router.push('/notes')}
+      style={({ pressed }) => [styles.notes, { backgroundColor: pressed ? c.accentTint : c.surface }]}>
+      <Text style={[type.headline, styles.notesText, { color: c.text }]}>{label}</Text>
+      <ChevronRight color={c.muted} />
+    </Pressable>
   );
 }
 
@@ -145,4 +174,6 @@ const styles = StyleSheet.create({
   ring: { width: RING, height: RING, alignItems: 'center', justifyContent: 'center' },
   prediction: { alignItems: 'center', gap: spacing[1] },
   actions: { gap: spacing[2] },
+  notes: { flexDirection: 'row', alignItems: 'center', borderRadius: radius.card, padding: spacing[4], minHeight: 56 },
+  notesText: { flex: 1 },
 });
