@@ -123,6 +123,8 @@ function Gate() {
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="log/[date]" options={{ presentation: 'fullScreenModal' }} />
           <Stack.Screen name="periods" options={{ headerShown: true, title: 'Periods' }} />
+          <Stack.Screen name="care" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="note/[id]" options={{ headerShown: true, title: 'Note' }} />
         </Stack.Protected>
       </Stack>
       {lock.locked && <CenteredMessage message="Owluna is locked." action="Unlock" onAction={lock.unlock} />}
