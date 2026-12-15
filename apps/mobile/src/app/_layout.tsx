@@ -3,29 +3,56 @@ import { Lora_600SemiBold_Italic } from '@expo-google-fonts/lora/600SemiBold_Ita
 import { NunitoSans_400Regular } from '@expo-google-fonts/nunito-sans/400Regular';
 import { NunitoSans_600SemiBold } from '@expo-google-fonts/nunito-sans/600SemiBold';
 import { NunitoSans_700Bold } from '@expo-google-fonts/nunito-sans/700Bold';
+import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
+import { Platform } from 'react-native';
 
 import { CenteredMessage } from '@/components/centered-message';
 import { useAppLock } from '@/lib/app-lock';
 import { SessionProvider, useProfile, useSession } from '@/lib/session';
+import { encryptedStorage } from '@/lib/supabase';
+import { useColors } from '@/lib/theme';
 
 SplashScreen.preventAutoHideAsync();
 
-const queryClient = new QueryClient();
+const WEEK = 7 * 24 * 60 * 60 * 1000;
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    // Cached data must outlive the persisted copy, or offline starts would come up empty.
+    queries: { gcTime: WEEK },
+    // Saves run straight away and fail offline, so the form can tell her and keep its values.
+    mutations: { networkMode: 'always' },
+  },
+});
+
+// Her cached logs are encrypted like her session. The web preview keeps no cache.
+const persister =
+  Platform.OS === 'web' ? null : createAsyncStoragePersister({ storage: encryptedStorage, key: 'owluna.query-cache' });
+
+function QueryProvider({ children }: { children: ReactNode }) {
+  if (!persister) return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+  return (
+    <PersistQueryClientProvider client={queryClient} persistOptions={{ persister, maxAge: WEEK }}>
+      {children}
+    </PersistQueryClientProvider>
+  );
+}
 
 export default function RootLayout() {
   return (
-    <QueryClientProvider client={queryClient}>
+    <QueryProvider>
       <SessionProvider>
         <StatusBar style="auto" />
         <Gate />
       </SessionProvider>
-    </QueryClientProvider>
+    </QueryProvider>
   );
 }
 
@@ -40,6 +67,7 @@ function Gate() {
   const { session, loading, signOut } = useSession();
   const profile = useProfile();
   const lock = useAppLock(!!session);
+  const c = useColors();
 
   const signedIn = !!session;
   const isWellness = profile.data?.role === 'wellness';
@@ -61,7 +89,8 @@ function Gate() {
 
   if (!ready || wrongAccount) return null;
 
-  if (signedIn && profile.isError) {
+  // With a cached profile she can keep using the app offline; only a first load needs the network.
+  if (signedIn && profile.isError && !profile.data) {
     return (
       <CenteredMessage
         message="Can’t reach Owluna right now. Check your connection and try again."
@@ -75,7 +104,15 @@ function Gate() {
 
   return (
     <>
-      <Stack screenOptions={{ headerShown: false }}>
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          headerStyle: { backgroundColor: c.background },
+          headerTintColor: c.text,
+          headerTitleStyle: { fontFamily: 'NunitoSans_700Bold' },
+          headerShadowVisible: false,
+          contentStyle: { backgroundColor: c.background },
+        }}>
         <Stack.Protected guard={!signedIn}>
           <Stack.Screen name="sign-in" />
         </Stack.Protected>
@@ -83,7 +120,9 @@ function Gate() {
           <Stack.Screen name="onboarding" />
         </Stack.Protected>
         <Stack.Protected guard={signedIn && onboarded}>
-          <Stack.Screen name="index" />
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="log/[date]" options={{ presentation: 'fullScreenModal' }} />
+          <Stack.Screen name="periods" options={{ headerShown: true, title: 'Periods' }} />
         </Stack.Protected>
       </Stack>
       {lock.locked && <CenteredMessage message="Owluna is locked." action="Unlock" onAction={lock.unlock} />}
