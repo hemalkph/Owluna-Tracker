@@ -40,3 +40,23 @@ export function addDays(key: DateKey, n: number): DateKey {
 export function daysBetween(a: DateKey, b: DateKey): number {
   return (toUtcMs(b) - toUtcMs(a)) / DAY_MS;
 }
+
+export function isDateKey(value: string): boolean {
+  try {
+    toUtcMs(value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Formats a calendar date for display, e.g. "Monday 15 December". Never shifts the day. */
+export function formatDateKey(key: DateKey, options: Intl.DateTimeFormatOptions): string {
+  return new Intl.DateTimeFormat('en-GB', { ...options, timeZone: 'UTC' }).format(toUtcMs(key));
+}
+
+/** A short date range, e.g. "28 Dec – 1 Jan". */
+export function formatDateRange(from: DateKey, to: DateKey): string {
+  const short = { day: 'numeric', month: 'short' } as const;
+  return from === to ? formatDateKey(from, short) : `${formatDateKey(from, short)} – ${formatDateKey(to, short)}`;
+}
