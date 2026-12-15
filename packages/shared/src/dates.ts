@@ -60,3 +60,32 @@ export function formatDateRange(from: DateKey, to: DateKey): string {
   const short = { day: 'numeric', month: 'short' } as const;
   return from === to ? formatDateKey(from, short) : `${formatDateKey(from, short)} – ${formatDateKey(to, short)}`;
 }
+
+/**
+ * The UTC instant for a wall-clock time in a timezone, e.g. a datetime-local value
+ * "2026-12-16T09:30" in "Asia/Colombo". Throws on a malformed value.
+ */
+export function zonedTimeToUtc(local: string, timeZone: string): Date {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(local);
+  if (!m) throw new Error(`Not a date and time: ${local}`);
+  const [y, mo, d, h, mi] = m.slice(1).map(Number);
+  const asUtc = Date.UTC(y, mo - 1, d, h, mi);
+  // The zone's offset at that moment, read back through Intl. Run twice so DST edges settle.
+  let guess = asUtc;
+  for (let i = 0; i < 2; i++) guess = asUtc - offsetMs(guess, timeZone);
+  return new Date(guess);
+}
+
+function offsetMs(utcMs: number, timeZone: string): number {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).formatToParts(new Date(utcMs));
+  const get = (t: string) => Number(parts.find((p) => p.type === t)!.value);
+  return Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute')) - Math.floor(utcMs / 60000) * 60000;
+}

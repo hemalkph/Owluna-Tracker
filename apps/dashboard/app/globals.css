@@ -25,9 +25,16 @@
   --border: var(--ow-border);
   --input: var(--ow-muted);
   --ring: var(--ow-accentStrong);
-  --chart-1: var(--ow-accent);
-  --chart-2: var(--ow-period);
+  /* Pain line: checked against the card surface for contrast, lightness and chroma. */
+  --chart-1: var(--ow-accentStrong);
+  --chart-2: var(--ow-periodTint);
   --radius: 1rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --chart-1: #a982e0;
+  }
 }
 
 @theme inline {

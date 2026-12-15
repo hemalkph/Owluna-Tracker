@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 
 import { signOut } from "@/app/actions";
+import { NavLinks } from "@/components/nav-links";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -22,15 +23,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           <Link href="/" className="font-display text-xl font-semibold">
             {APP_NAME}
           </Link>
-          {/* History, Notes and Requests join in Task 9. */}
-          <nav aria-label="Main" className="flex flex-1 gap-4 text-sm">
-            <Link
-              href="/"
-              className="text-muted-foreground hover:text-foreground"
-            >
-              Overview
-            </Link>
-          </nav>
+          <NavLinks />
           <form action={signOut}>
             <Button type="submit" variant="ghost" size="sm">
               Sign out
