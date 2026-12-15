@@ -4,3 +4,4 @@ export * from './cycle';
 export * from './dates';
 export * from './tokens';
 export type * from './types';
+export type { Database, Json, Tables, TablesInsert, TablesUpdate } from './database.types';
