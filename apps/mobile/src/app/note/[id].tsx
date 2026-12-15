@@ -1,0 +1,51 @@
+import { spacing } from '@owluna/shared';
+import { useLocalSearchParams } from 'expo-router';
+import { useEffect } from 'react';
+import { ScrollView, StyleSheet, Text } from 'react-native';
+
+import { formatNoteTime } from '@/lib/format';
+import { useMarkNoteRead, useNotes, usePartner } from '@/lib/queries';
+import { useProfile } from '@/lib/session';
+import { type, useColors } from '@/lib/theme';
+
+export default function NoteView() {
+  const c = useColors();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const profile = useProfile().data!;
+  const notes = useNotes();
+  const partner = usePartner();
+  const markRead = useMarkNoteRead();
+  const note = notes.data?.find((n) => n.id === id);
+  const unread = note && !note.readAt;
+
+  useEffect(() => {
+    if (unread) markRead.mutate(note.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mark once when an unread note opens
+  }, [unread]);
+
+  if (!note) {
+    return (
+      <Text style={[type.body, styles.missing, { color: c.muted, backgroundColor: c.background }]}>
+        {notes.isPending ? '' : 'This note isn’t available.'}
+      </Text>
+    );
+  }
+
+  const who = partner.data?.status === 'active' ? partner.data.name : null;
+  return (
+    <ScrollView style={{ backgroundColor: c.background }} contentContainerStyle={styles.screen}>
+      <Text role="heading" style={[type.title, { color: c.text }]}>
+        From {who ?? 'your partner'}
+      </Text>
+      <Text style={[type.footnote, { color: c.muted }]}>{formatNoteTime(note.deliverAt, profile.timezone)}</Text>
+      <Text selectable style={[type.body, { color: c.text }]}>
+        {note.body}
+      </Text>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { padding: spacing[5], gap: spacing[3] },
+  missing: { flex: 1, padding: spacing[5], textAlign: 'center' },
+});
