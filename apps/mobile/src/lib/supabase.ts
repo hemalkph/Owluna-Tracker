@@ -23,7 +23,7 @@ const keyName = (name: string) => `${name}.key`;
 
 // The session is AES-GCM encrypted in AsyncStorage and only its key goes to the Android
 // Keystore, because a session is larger than SecureStore is meant to hold.
-const encryptedStorage = {
+export const encryptedStorage = {
   async getItem(name: string) {
     const [sealed, hex] = await Promise.all([AsyncStorage.getItem(name), SecureStore.getItemAsync(keyName(name))]);
     if (!sealed || !hex) return null;

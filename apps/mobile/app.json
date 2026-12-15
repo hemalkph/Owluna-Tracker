@@ -42,7 +42,8 @@
         {
           "faceIDPermission": "Owluna uses Face ID to keep your health data private."
         }
-      ]
+      ],
+      "@react-native-community/datetimepicker"
     ],
     "experiments": {
       "typedRoutes": true,
