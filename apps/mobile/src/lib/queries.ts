@@ -1,4 +1,4 @@
-import type { DateKey, Flow, PeriodEntry } from '@owluna/shared';
+import type { CareKind, DateKey, Flow, PeriodEntry } from '@owluna/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useSession } from './session';
@@ -200,19 +200,6 @@ export function useMarkNoteRead() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notes'] }),
   });
 }
-
-export const CARE_KINDS = [
-  ['hug', 'Hug'],
-  ['call', 'Call me'],
-  ['talk', 'Talk'],
-  ['chocolate', 'Chocolate'],
-  ['unwell', 'Not feeling well'],
-  ['space', 'Need space'],
-  ['miss_you', 'Miss you'],
-  ['time_together', 'Time together'],
-] as const;
-
-export type CareKind = (typeof CARE_KINDS)[number][0] | 'custom';
 
 export function useSendCareRequest() {
   return useMutation({

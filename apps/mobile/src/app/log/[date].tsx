@@ -1,4 +1,4 @@
-import { formatDateKey, isDateKey, radius, spacing, toLocalDateKey, type DateKey, type Flow } from '@owluna/shared';
+import { formatDateKey, isDateKey, painWord, radius, spacing, toLocalDateKey, type DateKey, type Flow } from '@owluna/shared';
 import Slider from '@react-native-community/slider';
 import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -29,9 +29,6 @@ const SYMPTOMS: [string, string][] = [
   ['bloating', 'Bloating'],
   ['fatigue', 'Fatigue'],
 ];
-
-const painWord = (n: number) =>
-  n === 0 ? 'No pain' : n <= 3 ? 'Mild' : n <= 6 ? 'Moderate' : n <= 9 ? 'Severe' : 'Worst';
 
 const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
