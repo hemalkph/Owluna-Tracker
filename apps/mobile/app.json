@@ -35,6 +35,13 @@
             "backgroundColor": "#16131F"
           }
         }
+      ],
+      "expo-secure-store",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Owluna uses Face ID to keep your health data private."
+        }
       ]
     ],
     "experiments": {
