@@ -1,28 +1,86 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
-/* Colour values come from @owluna/shared tokens (injected in app/layout.tsx). */
-@theme inline {
-  --color-background: var(--background);
-  --color-surface: var(--surface);
-  --color-text: var(--text);
-  --color-muted: var(--muted);
-  --color-primary: var(--primary);
-  --color-on-primary: var(--onPrimary);
-  --color-accent: var(--accent);
-  --color-accent-tint: var(--accentTint);
-  --color-accent-strong: var(--accentStrong);
-  --color-period: var(--period);
-  --color-period-tint: var(--periodTint);
-  --color-predicted: var(--predicted);
-  --color-success: var(--success);
-  --color-success-tint: var(--successTint);
-  --color-error: var(--error);
-  --color-border: var(--border);
-  --font-display: var(--font-lora);
-  --font-sans: var(--font-nunito-sans);
+/*
+ * Owluna tokens arrive as --ow-* (injected in app/layout.tsx, light or dark by system setting).
+ * shadcn's variables point at them, so its components wear the Owluna palette.
+ */
+:root {
+  --background: var(--ow-background);
+  --foreground: var(--ow-text);
+  --card: var(--ow-surface);
+  --card-foreground: var(--ow-text);
+  --popover: var(--ow-surface);
+  --popover-foreground: var(--ow-text);
+  --primary: var(--ow-primary);
+  --primary-foreground: var(--ow-onPrimary);
+  --secondary: var(--ow-accentTint);
+  --secondary-foreground: var(--ow-text);
+  --muted: var(--ow-accentTint);
+  --muted-foreground: var(--ow-muted);
+  --accent: var(--ow-accentTint);
+  --accent-foreground: var(--ow-text);
+  --destructive: var(--ow-error);
+  --border: var(--ow-border);
+  --input: var(--ow-muted);
+  --ring: var(--ow-accentStrong);
+  --chart-1: var(--ow-accent);
+  --chart-2: var(--ow-period);
+  --radius: 1rem;
 }
 
-body {
-  background: var(--background);
-  color: var(--text);
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+
+  /* Owluna roles shadcn has no name for. */
+  --color-lavender: var(--ow-accent);
+  --color-link: var(--ow-accentStrong);
+  --color-period: var(--ow-period);
+  --color-period-tint: var(--ow-periodTint);
+  --color-predicted: var(--ow-predicted);
+  --color-success: var(--ow-success);
+  --color-success-tint: var(--ow-successTint);
+
+  --font-display: var(--font-lora);
+  --font-sans: var(--font-nunito-sans);
+  --font-heading: var(--font-lora);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground font-sans;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
 }

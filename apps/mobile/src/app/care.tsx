@@ -1,4 +1,4 @@
-import { radius, spacing } from '@owluna/shared';
+import { CARE_KINDS, radius, spacing, type CareKind } from '@owluna/shared';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { Check } from 'lucide-react-native';
@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
 import { Chip } from '@/components/chip';
-import { CARE_KINDS, saveErrorMessage, usePartner, useSendCareRequest, type CareKind } from '@/lib/queries';
+import { saveErrorMessage, usePartner, useSendCareRequest } from '@/lib/queries';
 import { type, useColors } from '@/lib/theme';
 
 const MAX = 140;
