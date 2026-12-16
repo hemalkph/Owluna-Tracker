@@ -34,7 +34,12 @@ export default function Notes() {
       refreshControl={<RefreshControl refreshing={notes.isRefetching} onRefresh={() => void notes.refetch()} />}
       ListHeaderComponent={
         <View style={{ gap: 16 }}>
-          <Heading title="Love notes" icon={Mail} subtitle={who ? `From ${who}` : 'From your partner'} />
+          <Heading
+            title="Love notes"
+            pose={only ? 'shy' : list.some((note) => !note.readAt) ? 'excited' : 'loving'}
+            icon={Mail}
+            subtitle={who ? `From ${who}` : 'From your partner'}
+          />
           <View style={[c.depth.inset, { flexDirection: 'row', padding: 5, borderRadius: 28 }]}>
             {['All notes', 'Favorites · ' + favorites.length].map((label, i) => (
               <SoftPress

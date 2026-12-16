@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Reveal } from '@/components/motion';
+import { Luna, type LunaPose } from '@/components/luna';
 import { type, useColors } from '@/lib/theme';
 
 export function Medallion({ icon: Icon, size = 52 }: { icon: LucideIcon; size?: number }) {
@@ -16,7 +17,17 @@ export function Medallion({ icon: Icon, size = 52 }: { icon: LucideIcon; size?: 
   );
 }
 
-export function Heading({ title, subtitle, icon }: { title: string; subtitle?: string; icon: LucideIcon }) {
+export function Heading({
+  title,
+  subtitle,
+  icon,
+  pose,
+}: {
+  title: string;
+  subtitle?: string;
+  icon: LucideIcon;
+  pose: LunaPose;
+}) {
   const c = useColors();
   return (
     <Reveal style={styles.row}>
@@ -26,7 +37,7 @@ export function Heading({ title, subtitle, icon }: { title: string; subtitle?: s
         </Text>
         {subtitle && <Text style={[type.callout, { color: c.muted }]}>{subtitle}</Text>}
       </View>
-      <Medallion icon={icon} size={60} />
+      <Luna pose={pose} size={80} fallback={<Medallion icon={icon} size={60} />} />
     </Reveal>
   );
 }

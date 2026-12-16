@@ -6,3 +6,5 @@ export * from './labels';
 export * from './tokens';
 export type * from './types';
 export type { Database, Json, Tables, TablesInsert, TablesUpdate } from './database.types';
+
+export * from './journal';

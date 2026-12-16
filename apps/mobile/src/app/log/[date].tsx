@@ -1,4 +1,5 @@
 import { Stamp } from '@/components/motion';
+import { Luna } from '@/components/luna';
 import { PainInput } from '@/components/pain-check';
 import { Medallion, Panel } from '@/components/surface';
 import {
@@ -230,7 +231,11 @@ function LogForm({
       {saved && (
         <View style={[styles.saved, { backgroundColor: c.background }]} accessibilityLiveRegion="polite">
           <Stamp>
-            <Medallion icon={Check} size={96} />
+            <Luna
+              pose={pain != null && pain >= 4 ? 'comfort' : 'celebrating'}
+              size={144}
+              fallback={<Medallion icon={Check} size={96} />}
+            />
           </Stamp>
           <Text role="alert" style={[type.title, { color: c.success }]}>
             Saved

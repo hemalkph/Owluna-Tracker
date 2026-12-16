@@ -1,5 +1,8 @@
+import { useJournal } from '@/lib/journal';
+import { ComfortOffer, JournalLink } from '@/components/journal-home';
 import { ComfortContent, ComfortSwitch } from '@/components/comfort';
 import { Owl } from '@/components/owl';
+import type { LunaPose } from '@/components/luna';
 import { PainCheck, PainReceipt } from '@/components/pain-check';
 import { Reveal, SoftPress, Pop } from '@/components/motion';
 import {
@@ -35,7 +38,7 @@ import {
   RefreshCw,
 } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, AppState, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
@@ -68,17 +71,7 @@ export default function Home() {
   const insets = useSafeAreaInsets();
   const profile = useProfile().data!;
   const periods = usePeriods();
-  const [clock, tick] = useState(() => new Date());
-  useEffect(() => {
-    const id = setInterval(() => tick(new Date()), 60_000);
-    const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') tick(new Date());
-    });
-    return () => {
-      clearInterval(id);
-      sub.remove();
-    };
-  }, []);
+  const { clock } = useJournal();
   const today = toLocalDateKey(clock, profile.timezone);
   const list = periods.data ?? [];
   const entries = toEntries(list).filter((entry) => entry.startDate <= today);
@@ -88,26 +81,35 @@ export default function Home() {
   const notes = useNotes();
   const log = useDailyLog(today);
   const [checking, check] = useState(false);
+  const [journalWarning, warn] = useState(false);
   const [receipt, show] = useState(false);
-  const [nod, setNod] = useState(0);
   const begin = () => {
     show(false);
     check(true);
   };
-  const saved = (queued: boolean) => {
+  const saved = (queued: boolean, recorded: boolean) => {
+    warn(!recorded);
     check(false);
     show(!queued);
-    setNod((v) => v + 1);
   };
   useEffect(() => {
     if (!receipt) return;
     const timer = setTimeout(() => show(false), 3400);
     return () => clearTimeout(timer);
-  }, [receipt, nod]);
+  }, [receipt]);
   const hour = Number(
     new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone: profile.timezone }).format(clock),
   );
   const pain = log.data?.pain;
+  const mail = !!notes.data?.some((note) => !note.readAt);
+  function homePose(): LunaPose {
+    if (comfort || (pain != null && pain >= prefs.comfortAt)) return 'comfort';
+    if (receipt) return pain === 0 ? 'celebrating' : 'loving';
+    if (mail) return 'excited';
+    if (log.data?.symptoms.includes('fatigue')) return 'exhausted';
+    if (periodCoveringDate(list, today, today)) return 'period';
+    return hour >= 18 || hour < 5 ? 'sleepy' : 'happy';
+  }
 
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
@@ -131,12 +133,7 @@ export default function Home() {
             </View>
           </View>
           {prefs.companion ? (
-            <Owl
-              cozy={comfort || !!periodCoveringDate(list, today, today)}
-              mail={!!notes.data?.some((n) => !n.readAt)}
-              evening={hour >= 18 || hour < 5}
-              saved={nod}
-            />
+            <Owl pose={homePose()} mail={mail} />
           ) : (
             <SoftPress
               role="button"
@@ -151,9 +148,18 @@ export default function Home() {
 
         <SyncStatus />
 
-        <View style={{ marginTop: 12 }}>
-          <ComfortSwitch />
+        <View style={{ marginTop: 12, flexDirection: 'row', alignItems: 'stretch', gap: 12 }}>
+          <View style={{ flex: 1 }}>
+            <ComfortSwitch />
+          </View>
+          <JournalLink />
         </View>
+        {journalWarning && (
+          <Text role="alert" style={[type.callout, { color: c.error }]}>
+            Daily log saved. Couldn’t add a private check-in.
+          </Text>
+        )}
+        <ComfortOffer />
         {comfort ? (
           <>
             <Text style={[type.body, { color: c.muted, marginVertical: 18 }]}>

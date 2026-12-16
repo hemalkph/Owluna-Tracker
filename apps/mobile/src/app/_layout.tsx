@@ -1,3 +1,4 @@
+import { JournalProvider } from '@/lib/journal';
 import { ThemeFade } from '@/components/motion';
 import { PersonalProvider } from '@/lib/personal';
 import { Preferences, ThemeContext } from '@/lib/preferences';
@@ -65,7 +66,9 @@ function PersonalGate() {
   const id = useSession().session?.user.id;
   return (
     <PersonalProvider key={id ?? 'guest'} user={id}>
-      <Gate />
+      <JournalProvider user={id}>
+        <Gate />
+      </JournalProvider>
     </PersonalProvider>
   );
 }
@@ -146,6 +149,8 @@ function Gate() {
         <Stack.Protected guard={signedIn && onboarded}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="log/[date]" options={{ presentation: 'fullScreenModal' }} />
+          <Stack.Screen name="journal" options={{ headerShown: true, title: 'Pain journal' }} />
+          <Stack.Screen name="notifications" options={{ headerShown: true, title: 'Notifications' }} />
           <Stack.Screen name="periods" options={{ headerShown: true, title: 'Periods' }} />
           <Stack.Screen name="care" options={{ presentation: 'modal' }} />
           <Stack.Screen name="note/[id]" options={{ headerShown: true, title: 'Note' }} />

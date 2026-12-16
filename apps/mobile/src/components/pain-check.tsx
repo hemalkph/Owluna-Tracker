@@ -1,3 +1,5 @@
+import { useJournal } from '@/lib/journal';
+import { useProfile } from '@/lib/session';
 import { painWord } from '@owluna/shared';
 import { useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -20,7 +22,17 @@ import { usePersonal } from '@/lib/personal';
 import { saveErrorMessage, useDailyLog, useSaveDailyLog } from '@/lib/queries';
 import { type, useColors } from '@/lib/theme';
 import { Button } from './button';
+import { Luna, type LunaPose } from './luna';
 import { Pop, SoftPress, useTravel } from './motion';
+
+function painPose(level: number | null): LunaPose {
+  if (level === null) return 'neutral';
+  if (level === 0) return 'relieved';
+  if (level <= 3) return 'period';
+  if (level <= 6) return 'concerned';
+  if (level <= 8) return 'exhausted';
+  return 'teary';
+}
 
 function Face({ level }: { level: number | null }) {
   const c = useColors();
@@ -143,7 +155,7 @@ export function PainInput({
   return (
     <View style={{ gap: 16 }}>
       <View style={[s.line, { justifyContent: 'center', gap: 18 }]}>
-        <Face level={n} />
+        <Luna pose={painPose(n)} size={100} fallback={<Face level={n} />} />
         <View accessibilityLiveRegion="polite">
           <Text style={[type.display, { color: c.text, fontVariant: ['tabular-nums'] }]}>{n ?? '–'} / 10</Text>
           <Text style={[type.callout, { color: c.muted }]}>{n === null ? 'Not logged' : painWord(n)}</Text>
@@ -179,7 +191,7 @@ export function PainCheck({
 }: {
   date: string;
   close: () => void;
-  saved: (queued: boolean) => void;
+  saved: (queued: boolean, recorded: boolean) => void;
 }) {
   const c = useColors();
   const { feedback } = usePersonal();
@@ -187,20 +199,23 @@ export function PainCheck({
   const { data } = useDailyLog(date);
   const n = draft ?? data?.pain ?? null;
   const save = useSaveDailyLog();
+  const journal = useJournal();
+  const zone = useProfile(false).data!.timezone;
+  const saving = save.isPending || journal.busy;
   const position = useTravel(0, 1);
   const insets = useSafeAreaInsets();
   useFocusEffect(
     useCallback(() => {
       if (Platform.OS !== 'android') return;
       const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-        if (!save.isPending) close();
+        if (!saving) close();
         return true;
       });
       return () => sub.remove();
-    }, [close, save.isPending]),
+    }, [close, saving]),
   );
   function submit() {
-    if (n === null || save.isPending) return;
+    if (n === null || saving) return;
     save.mutate(
       {
         date,
@@ -208,9 +223,10 @@ export function PainCheck({
         log: { flow: null, symptoms: [], note: '', ...data, pain: n },
       },
       {
-        onSuccess: (result) => {
+        onSuccess: async (result) => {
+          const recorded = await journal.add({ score: n }, zone).catch(() => false);
           feedback();
-          saved(result.queued);
+          saved(result.queued, recorded);
         },
       },
     );
@@ -227,7 +243,7 @@ export function PainCheck({
         },
       ]}
     >
-      <Pressable style={StyleSheet.absoluteFill} accessible={false} disabled={save.isPending} onPress={close} />
+      <Pressable style={StyleSheet.absoluteFill} accessible={false} disabled={saving} onPress={close} />
       <Animated.View
         style={[s.panel, c.depth.raised, { transform: [{ translateY: Animated.multiply(position, 110) }] }]}
       >
@@ -240,20 +256,23 @@ export function PainCheck({
             <SoftPress
               role="button"
               accessibilityLabel="Close check-in"
-              disabled={save.isPending}
+              disabled={saving}
               onPress={close}
               style={[s.step, c.depth.control]}
             >
               <X size={20} color={c.muted} />
             </SoftPress>
           </View>
-          <PainInput n={n} choose={choose} disabled={save.isPending} />
+          <PainInput n={n} choose={choose} disabled={saving} />
           {save.isError && (
             <Text role="alert" style={[type.callout, { color: c.error }]}>
               {saveErrorMessage(save.error)}
             </Text>
           )}
-          <Button label="Save pain level" disabled={n === null} busy={save.isPending} onPress={submit} />
+          <Text style={[type.footnote, { color: c.muted }]}>
+            Updates your synced daily score and adds a private check-in. Use Pain journal for phone-only entries.
+          </Text>
+          <Button label="Save pain level" disabled={n === null} busy={saving} onPress={submit} />
         </ScrollView>
       </Animated.View>
     </View>

@@ -22,7 +22,7 @@ import { HoldButton } from '@/components/hold-button';
 import { Reveal, SoftPress, useBeat } from '@/components/motion';
 import { PetCarePrompt } from '@/components/pet-greeting';
 import { Medallion, Panel } from '@/components/surface';
-import { Sticker } from '@/components/sticker';
+import { Luna, type LunaPose } from '@/components/luna';
 import { formatNoteTime } from '@/lib/format';
 import { saveErrorMessage, useCareRequests, usePartner, useSendCareRequest, type CareRequest } from '@/lib/queries';
 import { useProfile } from '@/lib/session';
@@ -38,6 +38,17 @@ const icons = {
   miss_you: Heart,
   time_together: Star,
   custom: PencilLine,
+};
+const carePoses: Record<CareKind, LunaPose> = {
+  hug: 'comfort',
+  call: 'winking',
+  talk: 'neutral',
+  chocolate: 'excited',
+  unwell: 'exhausted',
+  space: 'grumpy',
+  miss_you: 'kissing',
+  time_together: 'happy',
+  custom: 'shy',
 };
 const options = [...CARE_KINDS, ['custom', 'Write your own'] as const];
 const MAX = 140;
@@ -86,7 +97,11 @@ export default function Care() {
   } else if (send.isSuccess) {
     body = (
       <View style={styles.sent} accessibilityLiveRegion="polite">
-        <Sticker name={kind === 'space' ? 'cranky' : kind === 'unwell' ? 'crying' : 'heart'} size={180} />
+        <Luna
+          pose={kind === 'space' || kind === 'unwell' ? 'relieved' : 'hearts'}
+          size={180}
+          fallback={<Medallion icon={Check} size={86} />}
+        />
         <Text role="alert" style={[type.title, { color: c.success }]}>
           Sent to {who}
         </Text>
@@ -98,7 +113,7 @@ export default function Care() {
     body = (
       <>
         <Reveal style={{ alignItems: 'center', gap: 12 }}>
-          <Medallion icon={Heart} size={76} />
+          <Luna pose={kind ? carePoses[kind] : 'loving'} size={108} fallback={<Medallion icon={Heart} size={76} />} />
           <PetCarePrompt />
         </Reveal>
         <View style={styles.chips} role="radiogroup" accessibilityLabel="Request">

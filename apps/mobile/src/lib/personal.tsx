@@ -12,8 +12,13 @@ export const activities = [
   'Favorite song',
   'Cozy blanket',
   'Take a stretch',
+  'Warm shower',
+  'Heating pad',
+  'Quiet company',
 ];
 type Personal = {
+  insights: boolean;
+  comfortAt: number;
   companion: boolean;
   vibration: boolean;
   motion: boolean;
@@ -24,6 +29,8 @@ type Personal = {
   nickname: number | null;
 };
 const initial: Personal = {
+  insights: true,
+  comfortAt: 7,
   companion: true,
   vibration: true,
   motion: true,
