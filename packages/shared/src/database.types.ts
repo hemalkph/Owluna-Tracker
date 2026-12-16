@@ -7,14 +7,14 @@ export type Database = {
           Tables: {
             "care_requests": {
                   Row: {
-                    "created_at": string,"id": string,"kind": string,"message": string | null,"notified_at": string | null,"partner_id": string,"requester_id": string,"resolved_at": string | null,"status": string
+                    "acknowledged_at": string | null,"created_at": string,"id": string,"kind": string,"message": string | null,"notified_at": string | null,"partner_id": string,"requester_id": string,"resolved_at": string | null,"response_notified_at": string | null,"status": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"id"?: string,"kind": string,"message"?: string | null,"notified_at"?: string | null,"partner_id": string,"requester_id"?: string,"resolved_at"?: string | null,"status"?: string
+                    "acknowledged_at"?: string | null,"created_at"?: string,"id"?: string,"kind": string,"message"?: string | null,"notified_at"?: string | null,"partner_id": string,"requester_id"?: string,"resolved_at"?: string | null,"response_notified_at"?: string | null,"status"?: string
                   }
                   Update: {
-                    "created_at"?: string,"id"?: string,"kind"?: string,"message"?: string | null,"notified_at"?: string | null,"partner_id"?: string,"requester_id"?: string,"resolved_at"?: string | null,"status"?: string
+                    "acknowledged_at"?: string | null,"created_at"?: string,"id"?: string,"kind"?: string,"message"?: string | null,"notified_at"?: string | null,"partner_id"?: string,"requester_id"?: string,"resolved_at"?: string | null,"response_notified_at"?: string | null,"status"?: string
                   }
                   Relationships: [
                     {
