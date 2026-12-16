@@ -1,5 +1,6 @@
+import { Stamp } from '@/components/motion';
 import { PainInput } from '@/components/pain-check';
-import { Panel } from '@/components/surface';
+import { Medallion, Panel } from '@/components/surface';
 import {
   formatDateKey,
   isBleedingFlow,
@@ -13,14 +14,15 @@ import {
 } from '@owluna/shared';
 import { usePersonal } from '@/lib/personal';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Activity, CloudOff, Droplet, Lock, NotebookPen } from 'lucide-react-native';
-import { useState, type ReactNode } from 'react';
+import { Activity, Check, CloudOff, Droplet, Lock, NotebookPen } from 'lucide-react-native';
+import { useContext, useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
 import { Chip } from '@/components/chip';
 import { ask } from '@/lib/confirm';
+import { ThemeContext } from '@/lib/preferences';
 import {
   isOffline,
   saveErrorMessage,
@@ -99,6 +101,8 @@ function LogForm({
   const save = useSaveDailyLog();
   const savePeriod = useSavePeriod();
   const { feedback } = usePersonal();
+  const { reduced } = useContext(ThemeContext);
+  const [saved, setSaved] = useState(false);
   const [pain, setPain] = useState<number | null>(initial?.pain ?? null);
   const [flow, setFlow] = useState<Flow | null>(initial?.flow ?? null);
   const [symptoms, setSymptoms] = useState<string[]>(initial?.symptoms ?? []);
@@ -127,11 +131,18 @@ function LogForm({
               close,
             );
           } else {
-            close();
+            setSaved(true);
           }
         },
       },
     );
+
+  // Hold the stamp long enough to read, then go back.
+  useEffect(() => {
+    if (!saved) return;
+    const timer = setTimeout(close, reduced ? 500 : 850);
+    return () => clearTimeout(timer);
+  }, [saved, reduced]);
 
   return (
     <View style={[styles.fill, { backgroundColor: c.background, paddingTop: insets.top }]}>
@@ -215,6 +226,17 @@ function LogForm({
           </View>
         </Section>
       </ScrollView>
+
+      {saved && (
+        <View style={[styles.saved, { backgroundColor: c.background }]} accessibilityLiveRegion="polite">
+          <Stamp>
+            <Medallion icon={Check} size={96} />
+          </Stamp>
+          <Text role="alert" style={[type.title, { color: c.success }]}>
+            Saved
+          </Text>
+        </View>
+      )}
     </View>
   );
 }
@@ -275,4 +297,5 @@ const styles = StyleSheet.create({
   },
   private: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
   message: { alignItems: 'center', justifyContent: 'center', gap: spacing[4], padding: spacing[5] },
+  saved: { position: 'absolute', inset: 0, alignItems: 'center', justifyContent: 'center', gap: spacing[4] },
 });

@@ -78,6 +78,31 @@ export function Reveal({ children, style }: { children: ReactNode; style?: ViewS
   );
 }
 
+/** Lands from slightly above with one small rebound, like a stamp hitting paper. */
+export function Stamp({ children, style }: { children: ReactNode; style?: ViewStyle }) {
+  const { reduced } = useContext(ThemeContext);
+  const [progress] = useState(() => new Animated.Value(reduced ? 1 : 0));
+  useEffect(() => {
+    if (reduced) return progress.setValue(1);
+    const motion = Animated.spring(progress, { toValue: 1, stiffness: 520, damping: 16, useNativeDriver: native });
+    motion.start();
+    return () => motion.stop();
+  }, [progress, reduced]);
+  return (
+    <Animated.View
+      style={[
+        style,
+        {
+          opacity: progress.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 1, 1] }),
+          transform: [{ scale: progress.interpolate({ inputRange: [0, 1], outputRange: [1.4, 1] }) }],
+        },
+      ]}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+
 export function useMeter(value: number) {
   const { reduced } = useContext(ThemeContext);
   const [level] = useState(() => new Animated.Value(reduced ? value : 0));

@@ -18,6 +18,7 @@ import { ActivityIndicator, Animated, ScrollView, StyleSheet, Text, TextInput, V
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
+import { HoldButton } from '@/components/hold-button';
 import { Reveal, SoftPress, useBeat } from '@/components/motion';
 import { PetCarePrompt } from '@/components/pet-greeting';
 import { Medallion, Panel } from '@/components/surface';
@@ -150,12 +151,7 @@ export default function Care() {
           </Text>
         )}
 
-        <Button
-          label={send.isPending ? 'Sending…' : `Send to ${who}`}
-          disabled={!ready}
-          busy={send.isPending}
-          onPress={submit}
-        />
+        <HoldButton label={`Send to ${who}`} disabled={!ready} busy={send.isPending} onComplete={submit} />
 
         {recent.length > 0 && (
           <Panel title="Recent requests" icon={Clock}>
