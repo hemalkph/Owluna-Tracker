@@ -1,7 +1,8 @@
-import { SoftPress } from '@/components/motion';
+import { SoftPress, useTravel } from '@/components/motion';
 import { Tabs, type BottomTabBarProps } from 'expo-router/js-tabs';
 import { CalendarDays, House, Mail, Settings } from 'lucide-react-native';
-import { StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Animated, StyleSheet, Text, View } from 'react-native';
 
 import { type, useColors } from '@/lib/theme';
 
@@ -14,9 +15,32 @@ const tabs = {
 
 function TabBar({ state, emitter, navigateToTab, insets }: BottomTabBarProps) {
   const c = useColors();
+  const [width, setWidth] = useState(0);
+  const step = Math.max(0, width - 14) / state.routes.length;
+  const slide = useTravel(state.index);
   return (
     <View style={[styles.dock, { backgroundColor: c.background, paddingBottom: Math.max(12, insets.bottom) }]}>
-      <View role="tablist" style={[styles.rail, c.depth.inset]}>
+      <View role="tablist" onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={[styles.rail, c.depth.inset]}>
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.pill,
+            c.depth.action,
+            {
+              width: step,
+              transform: [
+                { translateX: Animated.multiply(slide, step) },
+                {
+                  scaleX: slide.interpolate({
+                    inputRange: [0, 0.5, 1, 1.5, 2, 2.5, 3],
+                    outputRange: [1, 1.1, 1, 1.1, 1, 1.1, 1],
+                    extrapolate: 'clamp',
+                  }),
+                },
+              ],
+            },
+          ]}
+        />
         {state.routes.map((route, i) => {
           const { title, icon: Icon } = tabs[route.name as keyof typeof tabs];
           const selected = i === state.index;
@@ -32,13 +56,16 @@ function TabBar({ state, emitter, navigateToTab, insets }: BottomTabBarProps) {
               accessibilityState={{ selected }}
               onPress={onPress}
               onLongPress={() => emitter.emit({ type: 'tabLongPress', target: route.key })}
-              style={({ pressed }) => [
-                styles.tab,
-                selected ? [styles.active, c.depth.action] : pressed ? c.depth.inset : c.depth.control,
-              ]}
+              style={({ pressed }) => [styles.tab, pressed && !selected && c.depth.inset]}
             >
               <Icon size={22} strokeWidth={1.8} color={selected ? c.onPrimary : c.muted} />
-              {selected && <Text style={[type.callout, { color: c.onPrimary, flexShrink: 1 }]}>{title}</Text>}
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                style={[type.footnote, { color: selected ? c.onPrimary : c.muted }]}
+              >
+                {title}
+              </Text>
             </SoftPress>
           );
         })}
@@ -73,6 +100,6 @@ const styles = StyleSheet.create({
     padding: 7,
     borderRadius: 36,
   },
-  tab: { minWidth: 48, minHeight: 46, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
-  active: { flexDirection: 'row', paddingHorizontal: 15, paddingVertical: 8, gap: 7, maxWidth: '44%' },
+  tab: { flex: 1, minHeight: 54, gap: 2, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
+  pill: { position: 'absolute', left: 7, top: 7, bottom: 7, borderRadius: 26 },
 });

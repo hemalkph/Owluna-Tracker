@@ -1,5 +1,5 @@
-import { useContext, useEffect, useState, type ReactNode } from 'react';
-import { Animated, Easing, Platform, Pressable, type PressableProps, type ViewStyle } from 'react-native';
+import { useContext, useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
+import { Animated, Easing, Platform, Pressable, StyleSheet, type PressableProps, type ViewStyle } from 'react-native';
 
 import { ThemeContext } from '@/lib/preferences';
 
@@ -13,11 +13,20 @@ export function SoftPress({ style, onPressIn, onPressOut, ...props }: PressableP
   const change = (down: boolean) => {
     setPressed(down);
     if (reduced) return;
+    if (down) {
+      Animated.timing(scale, {
+        toValue: 0.96,
+        duration: 75,
+        easing: Easing.out(Easing.quad),
+        useNativeDriver: native,
+      }).start();
+      return;
+    }
     Animated.spring(scale, {
-      toValue: down ? 0.955 : 1,
-      damping: 21,
-      stiffness: 350,
-      mass: 0.65,
+      toValue: 1,
+      damping: 22,
+      stiffness: 280,
+      mass: 1,
       useNativeDriver: native,
     }).start();
   };
@@ -84,4 +93,92 @@ export function useMeter(value: number) {
     return () => animation.stop();
   }, [level, value, reduced]);
   return level;
+}
+
+// A single, interruptible gesture. Keep text stationary while the object reacts.
+export function useBeat(trigger: string | number, duration = 600) {
+  const { reduced } = useContext(ThemeContext);
+  const [phase] = useState(() => new Animated.Value(1));
+  useEffect(() => {
+    if (reduced) return phase.setValue(1);
+    phase.setValue(0);
+    const motion = Animated.timing(phase, {
+      toValue: 1,
+      duration,
+      easing: Easing.inOut(Easing.sin),
+      useNativeDriver: native,
+    });
+    motion.start();
+    return () => motion.stop();
+  }, [duration, phase, reduced, trigger]);
+  return phase;
+}
+
+export function Pop({ children, trigger = 1 }: { children: ReactNode; trigger?: string | number }) {
+  const phase = useBeat(trigger, 390);
+  return (
+    <Animated.View
+      style={{
+        transform: [
+          {
+            scale: phase.interpolate({
+              inputRange: [0, 0.38, 0.72, 1],
+              outputRange: [0.9, 1.09, 0.99, 1],
+            }),
+          },
+        ],
+      }}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+
+export function useTravel(value: number, initial = value) {
+  const { reduced } = useContext(ThemeContext);
+  const [position] = useState(() => new Animated.Value(reduced ? value : initial));
+  useEffect(() => {
+    if (reduced) return position.setValue(value);
+    const motion = Animated.spring(position, {
+      toValue: value,
+      stiffness: 260,
+      damping: 24,
+      mass: 1,
+      useNativeDriver: native,
+    });
+    motion.start();
+    return () => motion.stop();
+  }, [position, reduced, value]);
+  return position;
+}
+
+// Fade the previous background away while keeping the navigator and form state mounted.
+export function ThemeFade({ background }: { background: string }) {
+  const { reduced } = useContext(ThemeContext);
+  const [previous, setPrevious] = useState(background);
+  const [alpha] = useState(() => new Animated.Value(0));
+  if (reduced && previous !== background) setPrevious(background);
+  useLayoutEffect(() => {
+    if (reduced || previous === background) {
+      alpha.setValue(0);
+      return;
+    }
+    alpha.setValue(0.85);
+    const fade = Animated.timing(alpha, {
+      toValue: 0,
+      duration: 350,
+      easing: Easing.inOut(Easing.quad),
+      useNativeDriver: native,
+    });
+    fade.start(({ finished }) => {
+      if (finished) setPrevious(background);
+    });
+    return () => fade.stop();
+  }, [alpha, background, previous, reduced]);
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[StyleSheet.absoluteFill, { backgroundColor: previous, opacity: alpha }]}
+    />
+  );
 }

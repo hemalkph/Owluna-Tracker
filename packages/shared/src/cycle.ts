@@ -1,5 +1,5 @@
 import { addDays, daysBetween } from './dates';
-import type { CycleDefaults, CycleStats, DateKey, PeriodEntry, Prediction } from './types';
+import type { CycleDefaults, CycleStats, DateKey, Flow, PeriodEntry, Prediction } from './types';
 
 // Gaps outside this range are almost always a missed or mistaken entry, not a real cycle.
 const MIN_CYCLE = 15;
@@ -83,4 +83,42 @@ export function currentCycleDay(entries: PeriodEntry[], today: DateKey): number 
   if (started.length === 0) return null;
   const latest = byStart(started)[started.length - 1];
   return daysBetween(latest.startDate, today) + 1;
+}
+
+/** True when a logged flow indicates bleeding (spotting, light, medium, or heavy). */
+export function isBleedingFlow(flow: Flow | null | undefined): boolean {
+  return flow !== null && flow !== undefined && flow !== 'none';
+}
+
+/** The most recent ongoing (open) period that started within the last 15 days. */
+export function activeOpenPeriod<T extends PeriodEntry>(entries: T[], today: DateKey): T | null {
+  const open = entries
+    .filter((p) => {
+      if (p.endDate !== null || p.startDate > today) return false;
+      const elapsed = daysBetween(p.startDate, today);
+      return elapsed >= 0 && elapsed < MAX_PERIOD;
+    })
+    .sort((a, b) => b.startDate.localeCompare(a.startDate));
+  return open[0] ?? null;
+}
+
+/** The period entry covering `date`, if any (open periods cover up to 15 days or `today`). */
+export function periodCoveringDate<T extends PeriodEntry>(entries: T[], date: DateKey, today?: DateKey): T | null {
+  const sorted = [...entries].sort((a, b) => b.startDate.localeCompare(a.startDate));
+  for (const p of sorted) {
+    if (date < p.startDate) continue;
+    if (p.endDate !== null) {
+      if (date <= p.endDate) return p;
+    } else {
+      const openEnd = addDays(p.startDate, MAX_PERIOD - 1);
+      const effectiveEnd = today && today < openEnd ? today : openEnd;
+      if (date <= effectiveEnd) return p;
+    }
+  }
+  return null;
+}
+
+/** True when `date` already falls inside a recorded period. */
+export function isDateInPeriod(entries: PeriodEntry[], date: DateKey, today?: DateKey): boolean {
+  return periodCoveringDate(entries, date, today) !== null;
 }

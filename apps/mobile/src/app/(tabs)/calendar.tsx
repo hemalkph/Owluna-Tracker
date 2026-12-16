@@ -18,7 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
 import { MonthGrid } from '@/components/month-grid';
-import { toEntries, usePeriods, type Period } from '@/lib/queries';
+import { toEntries, useMonthLogs, usePeriods, type Period } from '@/lib/queries';
 import { useProfile } from '@/lib/session';
 import { type, useColors } from '@/lib/theme';
 
@@ -51,6 +51,7 @@ export default function Calendar() {
   const today = toLocalDateKey(new Date(), profile.timezone);
   const thisMonth = `${today.slice(0, 7)}-01`;
   const [month, setMonth] = useState(thisMonth);
+  const monthLogs = useMonthLogs(month);
 
   const list = periods.data ?? [];
   const prediction = predictNextPeriod(toEntries(list), {
@@ -92,6 +93,7 @@ export default function Calendar() {
           month={month}
           recorded={recorded}
           predicted={predicted}
+          logs={monthLogs.data}
           today={today}
           onSelect={(date) => router.push({ pathname: '/log/[date]', params: { date } })}
         />
@@ -108,6 +110,18 @@ export default function Calendar() {
         <View style={styles.legendItem}>
           <View style={[styles.swatch, { borderWidth: 2, borderColor: c.primary }]} />
           <Text style={[type.footnote, { color: c.text }]}>Today</Text>
+        </View>
+        <View style={styles.legendItem}>
+          <View style={[styles.legendDot, { backgroundColor: c.primary }]} />
+          <Text style={[type.footnote, { color: c.text }]}>Pain</Text>
+        </View>
+        <View style={styles.legendItem}>
+          <View style={[styles.legendDot, { backgroundColor: c.success }]} />
+          <Text style={[type.footnote, { color: c.text }]}>Symptoms</Text>
+        </View>
+        <View style={styles.legendItem}>
+          <View style={[styles.legendDot, { backgroundColor: c.muted }]} />
+          <Text style={[type.footnote, { color: c.text }]}>Note</Text>
         </View>
       </View>
 
@@ -132,7 +146,8 @@ const styles = StyleSheet.create({
   screen: { padding: spacing[5], gap: spacing[5] },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   arrow: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
-  legend: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: spacing[5] },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: spacing[4] },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
   swatch: { width: 16, height: 16, borderRadius: 8 },
+  legendDot: { width: 8, height: 8, borderRadius: 4 },
 });

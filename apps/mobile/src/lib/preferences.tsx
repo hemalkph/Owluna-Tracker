@@ -8,6 +8,7 @@ export const ThemeContext = createContext<{
   mode: Mode;
   choose: (mode: Mode) => void;
   reduced: boolean;
+  comfort?: boolean;
   failed: boolean;
 }>({ mode: 'system', choose: () => {}, reduced: true, failed: false });
 

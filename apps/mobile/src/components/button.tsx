@@ -32,8 +32,10 @@ export function Button({ label, onPress, variant = 'primary', disabled = false, 
         styles.button,
         surface,
         disabled && { opacity: 0.55 },
-        pressed && styles.pressed,
-      ]}>
+        pressed && variant !== 'plain' && c.depth.inset,
+        pressed && variant === 'primary' && { backgroundColor: c.primary },
+      ]}
+    >
       {busy ? (
         <ActivityIndicator color={foreground} />
       ) : (
@@ -57,5 +59,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   plain: { minHeight: 44, paddingHorizontal: spacing[2] },
-  pressed: { transform: [{ scale: 0.97 }] },
 });

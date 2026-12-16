@@ -2,7 +2,9 @@ import type { Session } from '@supabase/supabase-js';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
+import { setReminder } from './push';
 import { forgetGoogleAccount } from './google';
+import { clearOfflineQueue } from './offline-queue';
 import { supabase } from './supabase';
 
 type SessionState = {
@@ -25,7 +27,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     // Fires INITIAL_SESSION first, so this also covers the session restored from storage.
     const { data } = supabase.auth.onAuthStateChange((event, next) => {
-      if (event === 'SIGNED_OUT') queryClient.clear(); // never leave her data cached for the next account
+      if (event === 'SIGNED_OUT') {
+        queryClient.clear(); // never leave her data cached for the next account
+        setReminder(null).catch(() => {});
+        clearOfflineQueue().catch(() => {});
+      }
       setSession(next);
       setLoading(false);
     });

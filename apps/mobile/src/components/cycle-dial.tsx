@@ -1,7 +1,7 @@
-import { SoftPress } from '@/components/motion';
+import { SoftPress, useTravel } from '@/components/motion';
 import { Plus } from 'lucide-react-native';
 import { useId, type ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Animated, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Stop } from 'react-native-svg';
 
 import { type, useColors } from '@/lib/theme';
@@ -17,7 +17,9 @@ type DialProps = {
 export function CycleDial({ size, day, length, periodDays, onPress }: DialProps) {
   const c = useColors();
   const progress = Math.min(day / length, 1);
-  const angle = 2 * Math.PI * progress;
+  const position = useTravel(progress, Math.max(0, progress - 0.075));
+  const rotate = position.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
+  const reverse = position.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '-360deg'] });
   const radius = size * 0.445;
   const knob = Math.max(44, size * 0.19);
   return (
@@ -43,22 +45,25 @@ export function CycleDial({ size, day, length, periodDays, onPress }: DialProps)
           Log today
         </Text>
       </CycleTrack>
-      <View
-        style={[
-          styles.knob,
-          c.depth.bead,
-          {
-            width: knob,
-            height: knob,
-            top: (size - knob) / 2 - radius * Math.cos(angle),
-            left: (size - knob) / 2 + radius * Math.sin(angle),
-          },
-        ]}
-      >
-        <View style={[styles.plus, c.depth.pearl]}>
-          <Plus color={c.accentStrong} size={knob * 0.52} strokeWidth={3} />
-        </View>
-      </View>
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { transform: [{ rotate }] }]}>
+        <Animated.View
+          style={[
+            styles.knob,
+            c.depth.bead,
+            {
+              width: knob,
+              height: knob,
+              top: (size - knob) / 2 - radius,
+              left: (size - knob) / 2,
+              transform: [{ rotate: reverse }],
+            },
+          ]}
+        >
+          <View style={[styles.plus, c.depth.pearl]}>
+            <Plus color={c.accentStrong} size={knob * 0.52} strokeWidth={3} />
+          </View>
+        </Animated.View>
+      </Animated.View>
     </SoftPress>
   );
 }

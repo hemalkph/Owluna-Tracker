@@ -1,4 +1,6 @@
-import { Preferences } from '@/lib/preferences';
+import { ThemeFade } from '@/components/motion';
+import { PersonalProvider } from '@/lib/personal';
+import { Preferences, ThemeContext } from '@/lib/preferences';
 import { NunitoSans_400Regular } from '@expo-google-fonts/nunito-sans/400Regular';
 import { NunitoSans_600SemiBold } from '@expo-google-fonts/nunito-sans/600SemiBold';
 import { NunitoSans_700Bold } from '@expo-google-fonts/nunito-sans/700Bold';
@@ -10,11 +12,12 @@ import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, type ReactNode } from 'react';
+import { useContext, useEffect, type ReactNode } from 'react';
 import { Platform } from 'react-native';
 
 import { CenteredMessage } from '@/components/centered-message';
 import { useAppLock } from '@/lib/app-lock';
+import { useOfflineSync } from '@/lib/offline-queue';
 import { registerForPush, useOpenNotesOnTap } from '@/lib/push';
 import { SessionProvider, useProfile, useSession } from '@/lib/session';
 import { encryptedStorage } from '@/lib/supabase';
@@ -51,10 +54,19 @@ export default function RootLayout() {
     <Preferences>
       <QueryProvider>
         <SessionProvider>
-          <Gate />
+          <PersonalGate />
         </SessionProvider>
       </QueryProvider>
     </Preferences>
+  );
+}
+
+function PersonalGate() {
+  const id = useSession().session?.user.id;
+  return (
+    <PersonalProvider key={id ?? 'guest'} user={id}>
+      <Gate />
+    </PersonalProvider>
   );
 }
 
@@ -68,6 +80,7 @@ function Gate() {
   const { session, loading, signOut } = useSession();
   const profile = useProfile();
   const lock = useAppLock(!!session);
+  const { reduced } = useContext(ThemeContext);
   const c = useColors();
 
   const signedIn = !!session;
@@ -82,6 +95,7 @@ function Gate() {
     if (pushReady) registerForPush().catch((e) => console.warn('Push registration failed', e));
   }, [pushReady]);
   useOpenNotesOnTap(pushReady);
+  useOfflineSync(queryClient, signedIn && isWellness && onboarded);
 
   useEffect(() => {
     if (!wrongAccount) return;
@@ -114,6 +128,7 @@ function Gate() {
       <StatusBar style={c.dark ? 'light' : 'dark'} />
       <Stack
         screenOptions={{
+          animation: reduced ? 'none' : 'default',
           headerShown: false,
           headerStyle: { backgroundColor: c.background },
           headerTintColor: c.text,
@@ -136,6 +151,7 @@ function Gate() {
           <Stack.Screen name="note/[id]" options={{ headerShown: true, title: 'Note' }} />
         </Stack.Protected>
       </Stack>
+      <ThemeFade background={c.background} />
       {lock.locked && <CenteredMessage message="Owluna is locked." action="Unlock" onAction={lock.unlock} />}
     </>
   );
