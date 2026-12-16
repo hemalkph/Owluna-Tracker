@@ -3,10 +3,11 @@
 import { zonedTimeToUtc } from "@owluna/shared";
 import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { refresh } from "next/cache";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { HOME_TIMEZONE } from "@/lib/format";
-import { getConnection } from "@/lib/partner";
+import { getConnection, requirePartner, SIGN_IN_ERRORS } from "@/lib/partner";
 import { createClient } from "@/lib/supabase/server";
 
 // value refills the form, since React clears it after each submit.
@@ -15,8 +16,6 @@ export type FormState = {
   value?: string;
   saved?: number;
 };
-
-const WRONG_APP = "This account is for the Owluna app.";
 
 export async function signIn(
   _prev: FormState,
@@ -43,20 +42,22 @@ export async function signIn(
     return { error: "Couldn’t sign you in. Please try again.", value: email };
   }
 
-  // Her account belongs in the app. Don't leave it signed in here.
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", data.user.id)
-    .maybeSingle();
-  if (profile?.role !== "partner") {
-    await supabase.auth.signOut({ scope: "local" });
-    return {
-      error: profile ? WRONG_APP : "This account isn’t set up for Owluna yet.",
-      value: email,
-    };
-  }
+  const refused = await requirePartner(supabase, data.user.id);
+  if (refused) return { error: SIGN_IN_ERRORS[refused], value: email };
   redirect("/");
+}
+
+/** Sends him to Google. He comes back through /auth/callback, which runs the same account check. */
+export async function signInWithGoogle(): Promise<FormState> {
+  const origin = (await headers()).get("origin");
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider: "google",
+    options: { redirectTo: `${origin}/auth/callback` },
+  });
+  if (error || !data.url)
+    return { error: "Google sign in isn’t available right now." };
+  redirect(data.url);
 }
 
 export async function signOut() {
