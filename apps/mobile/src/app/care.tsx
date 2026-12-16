@@ -21,6 +21,7 @@ import { Button } from '@/components/button';
 import { Reveal, SoftPress, useBeat } from '@/components/motion';
 import { PetCarePrompt } from '@/components/pet-greeting';
 import { Medallion, Panel } from '@/components/surface';
+import { Sticker } from '@/components/sticker';
 import { formatNoteTime } from '@/lib/format';
 import { saveErrorMessage, useCareRequests, usePartner, useSendCareRequest, type CareRequest } from '@/lib/queries';
 import { useProfile } from '@/lib/session';
@@ -84,11 +85,7 @@ export default function Care() {
   } else if (send.isSuccess) {
     body = (
       <View style={styles.sent} accessibilityLiveRegion="polite">
-        <Reveal>
-          <Pop>
-            <Medallion icon={Heart} size={96} />
-          </Pop>
-        </Reveal>
+        <Sticker name={kind === 'space' ? 'cranky' : kind === 'unwell' ? 'crying' : 'heart'} size={180} />
         <Text role="alert" style={[type.title, { color: c.success }]}>
           Sent to {who}
         </Text>

@@ -1,5 +1,6 @@
 import { Button } from '@/components/button';
 import { Envelope } from '@/components/envelope';
+import { Sticker } from '@/components/sticker';
 import { toggle, usePersonal } from '@/lib/personal';
 import { Panel } from '@/components/surface';
 import { Reveal } from '@/components/motion';
@@ -25,6 +26,8 @@ export default function NoteView() {
   const { prefs, change, feedback, failed } = usePersonal();
   const favorite = prefs.favorites.includes(id);
   const unread = note && !note.readAt;
+  // Still true after the read receipt lands, because this screen is the one that marked it.
+  const fresh = unread || markRead.variables === id;
 
   useEffect(() => {
     if (unread) markRead.mutate(note.id);
@@ -43,7 +46,7 @@ export default function NoteView() {
   return (
     <ScrollView style={{ backgroundColor: c.background }} contentContainerStyle={styles.screen}>
       <Reveal style={{ alignItems: 'center', gap: 8, paddingVertical: 16 }}>
-        <Envelope open />
+        {fresh ? <Sticker name="roses" size={170} /> : <Envelope open />}
         <Text
           role="heading"
           style={[
