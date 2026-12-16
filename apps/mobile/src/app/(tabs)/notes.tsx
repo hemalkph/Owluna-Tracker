@@ -1,6 +1,9 @@
+import { Heading, Medallion, Panel } from '@/components/surface';
+import { Mail, MailOpen, Heart, ChevronRight } from 'lucide-react-native';
+import { SoftPress } from '@/components/motion';
 import { radius, spacing } from '@owluna/shared';
 import { router } from 'expo-router';
-import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { formatNoteTime } from '@/lib/format';
@@ -22,16 +25,21 @@ export default function Notes() {
       data={notes.data ?? []}
       keyExtractor={(n) => n.id}
       refreshControl={<RefreshControl refreshing={notes.isRefetching} onRefresh={() => void notes.refetch()} />}
-      ListHeaderComponent={
-        <Text role="heading" style={[type.display, { color: c.text }]}>
-          Notes
-        </Text>
-      }
+      ListHeaderComponent={<Heading title="Notes" icon={Mail} subtitle={who ? `From ${who}` : 'From your partner'} />}
       ListEmptyComponent={
-        notes.isPending ? undefined : (
-          <Text style={[type.callout, styles.empty, { color: c.muted }]}>
-            {notes.isError ? 'Can’t load your notes right now.' : `Notes from ${who ?? 'your partner'} will appear here.`}
-          </Text>
+        notes.isPending ? (
+          <ActivityIndicator color={c.primary} />
+        ) : (
+          <Panel>
+            <View style={{ alignItems: 'center' }}>
+              <Medallion icon={Heart} size={78} />
+            </View>
+            <Text style={[type.callout, styles.empty, { color: c.muted }]}>
+              {notes.isError
+                ? 'Can’t load your notes right now.'
+                : `Notes from ${who ?? 'your partner'} will appear here.`}
+            </Text>
+          </Panel>
         )
       }
       renderItem={({ item }) => <NoteRow note={item} />}
@@ -46,25 +54,30 @@ function NoteRow({ note }: { note: Note }) {
   const time = formatNoteTime(note.deliverAt, profile.timezone);
 
   return (
-    <Pressable
+    <SoftPress
       role="button"
       accessibilityLabel={`${unread ? 'New note' : 'Note'}, ${time}. ${note.body.slice(0, 80)}`}
       onPress={() => router.push({ pathname: '/note/[id]', params: { id: note.id } })}
-      style={({ pressed }) => [styles.row, { backgroundColor: pressed ? c.accentTint : c.surface }]}>
-      <View style={[styles.dot, { backgroundColor: unread ? c.accentStrong : 'transparent' }]} />
+      style={({ pressed }) => [styles.row, pressed ? c.depth.inset : c.depth.raised]}
+    >
+      <Medallion icon={unread ? Mail : MailOpen} size={44} />
       <View style={styles.rowText}>
         <Text numberOfLines={2} style={[unread ? type.headline : type.body, { color: c.text }]}>
           {note.body}
         </Text>
-        <Text style={[type.footnote, { color: c.muted }]}>{time}</Text>
+        <Text style={[type.footnote, { color: c.muted }]}>
+          {unread ? 'New · ' : ''}
+          {time}
+        </Text>
       </View>
-    </Pressable>
+      <ChevronRight size={18} color={c.muted} />
+    </SoftPress>
   );
 }
 
 const styles = StyleSheet.create({
-  list: { padding: spacing[5], gap: spacing[3] },
-  empty: { textAlign: 'center', paddingTop: spacing[10] },
+  list: { padding: spacing[5], gap: spacing[5] },
+  empty: { textAlign: 'center', paddingVertical: 8 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -73,6 +86,5 @@ const styles = StyleSheet.create({
     padding: spacing[4],
     minHeight: 64,
   },
-  dot: { width: 10, height: 10, borderRadius: 5 },
   rowText: { flex: 1, gap: spacing[1] },
 });

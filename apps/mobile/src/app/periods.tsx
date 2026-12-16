@@ -1,7 +1,17 @@
-import { daysBetween, formatDateKey, formatDateRange, radius, spacing, toLocalDateKey, type DateKey } from '@owluna/shared';
-import { ChevronRight } from 'lucide-react-native';
+import { Medallion, Panel } from '@/components/surface';
+import { CalendarHeart, Droplet, Plus, ChevronRight } from 'lucide-react-native';
+import { SoftPress } from '@/components/motion';
+import {
+  daysBetween,
+  formatDateKey,
+  formatDateRange,
+  radius,
+  spacing,
+  toLocalDateKey,
+  type DateKey,
+} from '@owluna/shared';
 import { useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { DateField } from '@/components/date-field';
@@ -31,7 +41,18 @@ export default function Periods() {
       contentContainerStyle={styles.list}
       data={periods.data ?? []}
       keyExtractor={(p) => p.id}
-      ListHeaderComponent={<Button label="Add period" onPress={() => setEditing('new')} />}
+      ListHeaderComponent={
+        <View style={{ gap: 18, paddingBottom: 12 }}>
+          <Panel title="Period history" icon={CalendarHeart}>
+            <Text style={[type.callout, { color: c.muted }]}>Choose a period to update its dates.</Text>
+            <Button
+              icon={<Plus color={c.onPrimary} size={21} />}
+              label="Add period"
+              onPress={() => setEditing('new')}
+            />
+          </Panel>
+        </View>
+      }
       ListEmptyComponent={
         periods.isPending ? (
           <ActivityIndicator color={c.accentStrong} />
@@ -55,11 +76,13 @@ function PeriodRow({ period, onPress }: { period: Period; onPress: () => void })
   const year = formatDateKey(period.startDate, { year: 'numeric' });
 
   return (
-    <Pressable
+    <SoftPress
       role="button"
       accessibilityLabel={`${title} ${year}, ${detail}. Edit`}
       onPress={onPress}
-      style={({ pressed }) => [styles.row, { backgroundColor: pressed ? c.accentTint : c.surface }]}>
+      style={({ pressed }) => [styles.row, pressed ? c.depth.inset : c.depth.raised]}
+    >
+      <Medallion size={44} icon={Droplet} />
       <View style={styles.rowText}>
         <Text style={[type.headline, { color: c.text }]}>{title}</Text>
         <Text style={[type.footnote, { color: c.muted }]}>
@@ -67,7 +90,7 @@ function PeriodRow({ period, onPress }: { period: Period; onPress: () => void })
         </Text>
       </View>
       <ChevronRight color={c.muted} />
-    </Pressable>
+    </SoftPress>
   );
 }
 
@@ -105,26 +128,34 @@ function PeriodForm({ period, onDone }: { period: Period | null; onDone: () => v
     );
 
   return (
-    <View style={[styles.form, { backgroundColor: c.background }]}>
-      <Text role="heading" style={[type.title, { color: c.text }]}>
-        {period ? 'Edit period' : 'Add period'}
-      </Text>
-      <DateField label="First day" value={startDate} onChange={setStartDate} max={today} />
-      <DateField label="Last day" value={endDate} onChange={setEndDate} max={today} placeholder="Still going" />
-      {endDate && <Button label="Still going, clear last day" variant="plain" onPress={() => setEndDate(null)} />}
-
-      {error && (
-        <Text role="alert" style={[type.footnote, { color: c.error }]}>
-          {error}
+    <ScrollView
+      keyboardShouldPersistTaps="handled"
+      contentContainerStyle={styles.form}
+      style={{ backgroundColor: c.background }}
+    >
+      <View style={{ alignItems: 'center', gap: 12 }}>
+        <Medallion icon={Droplet} size={72} />
+        <Text role="heading" style={[type.title, { color: c.text }]}>
+          {period ? 'Edit period' : 'Add period'}
         </Text>
-      )}
+      </View>
+      <Panel>
+        <DateField label="First day" value={startDate} onChange={setStartDate} max={today} />
+        <DateField label="Last day" value={endDate} onChange={setEndDate} max={today} placeholder="Still going" />
+        {endDate && <Button label="Still going, clear last day" variant="plain" onPress={() => setEndDate(null)} />}
 
+        {error && (
+          <Text role="alert" style={[type.footnote, { color: c.error }]}>
+            {error}
+          </Text>
+        )}
+      </Panel>
       <View style={styles.actions}>
         <Button label="Save" busy={save.isPending} disabled={!startDate} onPress={submit} />
         <Button label="Cancel" variant="plain" onPress={onDone} />
         {period && <Button label="Delete period" variant="plain" busy={remove.isPending} onPress={askDelete} />}
       </View>
-    </View>
+    </ScrollView>
   );
 }
 
@@ -132,7 +163,8 @@ const styles = StyleSheet.create({
   list: { padding: spacing[5], gap: spacing[3] },
   empty: { textAlign: 'center', paddingTop: spacing[6] },
   row: {
-    minHeight: 64,
+    minHeight: 72,
+    gap: 12,
     borderRadius: radius.card,
     paddingHorizontal: spacing[4],
     paddingVertical: spacing[3],
@@ -140,6 +172,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   rowText: { flex: 1, gap: spacing[1] },
-  form: { flex: 1, padding: spacing[5], gap: spacing[4] },
+  form: { paddingBottom: 64, padding: spacing[5], gap: spacing[4] },
   actions: { gap: spacing[2], marginTop: spacing[4] },
 });

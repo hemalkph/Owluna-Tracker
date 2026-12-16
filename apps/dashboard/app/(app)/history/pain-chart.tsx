@@ -1,6 +1,6 @@
 "use client";
 
-import { formatDateKey, painWord } from "@owluna/shared";
+import { formatDateKey, isDateKey, painWord } from "@owluna/shared";
 import {
   CartesianGrid,
   Line,
@@ -71,13 +71,15 @@ export function PainChart({
           cursor={{ stroke: "var(--border)" }}
           content={
             <ChartTooltipContent
-              labelFormatter={(_, payload) =>
-                formatDateKey(payload[0].payload.date, {
+              labelFormatter={(_, payload) => {
+                const date = payload?.[0]?.payload?.date;
+                if (typeof date !== "string" || !isDateKey(date)) return null;
+                return formatDateKey(date, {
                   weekday: "short",
                   day: "numeric",
                   month: "short",
-                })
-              }
+                });
+              }}
               formatter={(value) => (
                 <span className="text-foreground font-medium">
                   {value as number} · {painWord(value as number)}

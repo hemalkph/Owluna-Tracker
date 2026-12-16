@@ -1,21 +1,25 @@
+import { SoftPress } from '@/components/motion';
 import { radius, spacing } from '@owluna/shared';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Check } from 'lucide-react-native';
+import { StyleSheet, Text } from 'react-native';
 
 import { type, useColors } from '@/lib/theme';
 
 export function Chip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
   const c = useColors();
   return (
-    <Pressable
+    <SoftPress
       role="checkbox"
-      accessibilityState={{ checked: selected }}
+      aria-checked={selected}
       onPress={onPress}
-      style={[
+      style={({ pressed }) => [
         styles.chip,
-        { borderColor: selected ? c.accent : c.border, backgroundColor: selected ? c.accentTint : c.surface },
+        selected || pressed ? c.depth.inset : c.depth.control,
+        selected && { backgroundColor: c.accentTint, borderColor: c.accent, paddingHorizontal: 8 },
       ]}>
+      {selected && <Check size={12} strokeWidth={2.5} color={c.accentStrong} />}
       <Text style={[type.callout, { color: c.text }]}>{label}</Text>
-    </Pressable>
+    </SoftPress>
   );
 }
 
@@ -25,6 +29,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing[4],
     borderRadius: radius.pill,
     borderWidth: 1,
+    borderColor: 'transparent',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[1],
     justifyContent: 'center',
   },
 });

@@ -1,23 +1,21 @@
-import { APP_NAME, colors, radius, spacing } from '@owluna/shared';
+import { SoftPress } from '@/components/motion';
+import { APP_NAME, radius, spacing } from '@owluna/shared';
 import { isAuthRetryableFetchError } from '@supabase/supabase-js';
-import { useState } from 'react';
-import {
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  useColorScheme,
-  View,
-} from 'react-native';
+import { Eye, EyeOff, MoonStar } from 'lucide-react-native';
+import { useRef, useState, type ComponentRef } from 'react';
+import { ScrollView, KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { Button } from '@/components/button';
+import { CycleTrack } from '@/components/cycle-dial';
+import { type, useColors } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
 
 export default function SignIn() {
-  const c = colors[useColorScheme() === 'dark' ? 'dark' : 'light'];
+  const c = useColors();
+  const passwordField = useRef<ComponentRef<typeof TextInput>>(null);
+  const [visible, setVisible] = useState(false);
+  const VisibilityIcon = visible ? EyeOff : Eye;
   const { notice, clearNotice } = useSession();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -46,104 +44,93 @@ export default function SignIn() {
     }
   };
 
-  const input = [styles.input, { color: c.text, backgroundColor: c.surface, borderColor: c.border }];
+  const input = [styles.input, type.body, { color: c.text }];
 
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={[styles.screen, { backgroundColor: c.background }]}>
-      <View style={styles.header}>
-        <Text style={[styles.title, { color: c.text }]}>{APP_NAME}</Text>
-        <Text style={[styles.tagline, { color: c.muted }]}>Loved in every phase.</Text>
-      </View>
-
-      <View style={styles.form}>
-        <View style={styles.field}>
-          <Text nativeID="email-label" style={[styles.label, { color: c.text }]}>
-            Email
+      style={{ flex: 1, backgroundColor: c.background }}
+    >
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.screen}>
+        <View style={styles.header}>
+          <CycleTrack size={112} period={0.2} progress={0.8}>
+            <MoonStar color={c.accentStrong} size={44} strokeWidth={1.6} />
+          </CycleTrack>
+          <Text role="heading" style={[type.display, { color: c.text, marginTop: 10 }]}>
+            {APP_NAME}
           </Text>
-          <TextInput
-            accessibilityLabelledBy="email-label"
-            value={email}
-            onChangeText={setEmail}
-            autoCapitalize="none"
-            autoComplete="email"
-            autoCorrect={false}
-            inputMode="email"
-            textContentType="emailAddress"
-            returnKeyType="next"
-            style={input}
-          />
+          <Text style={[type.callout, { color: c.muted }]}>Loved in every phase.</Text>
         </View>
 
-        <View style={styles.field}>
-          <Text nativeID="password-label" style={[styles.label, { color: c.text }]}>
-            Password
-          </Text>
-          <TextInput
-            accessibilityLabelledBy="password-label"
-            value={password}
-            onChangeText={setPassword}
-            secureTextEntry
-            autoComplete="current-password"
-            textContentType="password"
-            returnKeyType="go"
-            onSubmitEditing={submit}
-            style={input}
-          />
-        </View>
+        <View style={styles.form}>
+          <View style={styles.field}>
+            <Text style={[type.callout, { color: c.text }]}>Email</Text>
+            <TextInput
+              accessibilityLabel="Email"
+              value={email}
+              onChangeText={setEmail}
+              autoCapitalize="none"
+              autoComplete="email"
+              autoCorrect={false}
+              inputMode="email"
+              textContentType="emailAddress"
+              returnKeyType="next"
+              onSubmitEditing={() => passwordField.current?.focus()}
+              style={[input, c.depth.inset]}
+            />
+          </View>
 
-        {message && (
-          <Text accessibilityLiveRegion="polite" role="alert" style={[styles.message, { color: c.error }]}>
-            {message}
-          </Text>
-        )}
-
-        <Pressable
-          role="button"
-          accessibilityState={{ disabled: !canSubmit, busy }}
-          disabled={!canSubmit}
-          onPress={submit}
-          style={({ pressed }) => [
-            styles.button,
-            { backgroundColor: c.primary, opacity: canSubmit ? 1 : 0.5 },
-            pressed && styles.pressed,
-          ]}>
-          {busy ? (
-            <ActivityIndicator color={c.onPrimary} />
-          ) : (
-            <Text style={[styles.buttonText, { color: c.onPrimary }]}>Sign in</Text>
+          <View style={styles.field}>
+            <Text style={[type.callout, { color: c.text }]}>Password</Text>
+            <View style={[styles.password, c.depth.inset]}>
+              <TextInput
+                ref={passwordField}
+                accessibilityLabel="Password"
+                value={password}
+                onChangeText={setPassword}
+                secureTextEntry={!visible}
+                autoComplete="current-password"
+                autoCapitalize="none"
+                autoCorrect={false}
+                textContentType="password"
+                returnKeyType="go"
+                onSubmitEditing={submit}
+                style={[input, { flex: 1 }]}
+              />
+              <SoftPress
+                role="button"
+                accessibilityLabel={visible ? 'Hide password' : 'Show password'}
+                onPress={() => setVisible(!visible)}
+                style={styles.eye}
+              >
+                <VisibilityIcon size={20} color={c.muted} />
+              </SoftPress>
+            </View>
+          </View>
+          {message && (
+            <Text accessibilityLiveRegion="polite" role="alert" style={[type.footnote, { color: c.error }]}>
+              {message}
+            </Text>
           )}
-        </Pressable>
-      </View>
+          <Button label="Sign in" disabled={!canSubmit} busy={busy} onPress={submit} />
+        </View>
+      </ScrollView>
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, justifyContent: 'center', padding: spacing[5], gap: spacing[10] },
-  header: { alignItems: 'center', gap: spacing[2] },
-  title: { fontFamily: 'Lora_600SemiBold', fontSize: 34, lineHeight: 40 },
-  tagline: { fontFamily: 'NunitoSans_400Regular', fontSize: 15, lineHeight: 22 },
-  form: { gap: spacing[4], width: '100%', maxWidth: 420, alignSelf: 'center' },
-  field: { gap: spacing[2] },
-  label: { fontFamily: 'NunitoSans_600SemiBold', fontSize: 13, lineHeight: 18 },
-  input: {
-    minHeight: 48,
-    borderWidth: 1,
-    borderRadius: radius.input,
-    paddingHorizontal: spacing[4],
-    fontFamily: 'NunitoSans_400Regular',
-    fontSize: 16,
-  },
-  message: { fontFamily: 'NunitoSans_600SemiBold', fontSize: 13, lineHeight: 18 },
-  button: {
-    minHeight: 52,
-    borderRadius: radius.pill,
-    alignItems: 'center',
+  screen: {
+    flexGrow: 1,
     justifyContent: 'center',
-    marginTop: spacing[2],
+    paddingHorizontal: spacing[6],
+    paddingVertical: 64,
+    gap: spacing[10],
   },
-  pressed: { transform: [{ scale: 0.97 }] },
-  buttonText: { fontFamily: 'NunitoSans_700Bold', fontSize: 17, lineHeight: 24 },
+  header: { alignItems: 'center', gap: spacing[1] },
+  form: { gap: spacing[5], width: '100%', maxWidth: 400, alignSelf: 'center' },
+  field: { gap: spacing[2] },
+  input: { minHeight: 54, borderRadius: radius.input, paddingHorizontal: spacing[4] },
+  password: { flexDirection: 'row', alignItems: 'center', borderRadius: radius.input },
+  eye: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
 });

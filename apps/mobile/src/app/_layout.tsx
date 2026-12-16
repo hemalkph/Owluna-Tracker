@@ -1,8 +1,8 @@
-import { Lora_600SemiBold } from '@expo-google-fonts/lora/600SemiBold';
-import { Lora_600SemiBold_Italic } from '@expo-google-fonts/lora/600SemiBold_Italic';
+import { Preferences } from '@/lib/preferences';
 import { NunitoSans_400Regular } from '@expo-google-fonts/nunito-sans/400Regular';
 import { NunitoSans_600SemiBold } from '@expo-google-fonts/nunito-sans/600SemiBold';
 import { NunitoSans_700Bold } from '@expo-google-fonts/nunito-sans/700Bold';
+import { NunitoSans_800ExtraBold } from '@expo-google-fonts/nunito-sans/800ExtraBold';
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
@@ -47,22 +47,22 @@ function QueryProvider({ children }: { children: ReactNode }) {
 
 export default function RootLayout() {
   return (
-    <QueryProvider>
-      <SessionProvider>
-        <StatusBar style="auto" />
-        <Gate />
-      </SessionProvider>
-    </QueryProvider>
+    <Preferences>
+      <QueryProvider>
+        <SessionProvider>
+          <Gate />
+        </SessionProvider>
+      </QueryProvider>
+    </Preferences>
   );
 }
 
 function Gate() {
   const [fontsLoaded, fontError] = useFonts({
-    Lora_600SemiBold,
-    Lora_600SemiBold_Italic,
     NunitoSans_400Regular,
     NunitoSans_600SemiBold,
     NunitoSans_700Bold,
+    NunitoSans_800ExtraBold,
   });
   const { session, loading, signOut } = useSession();
   const profile = useProfile();
@@ -104,6 +104,7 @@ function Gate() {
 
   return (
     <>
+      <StatusBar style={c.dark ? 'light' : 'dark'} />
       <Stack
         screenOptions={{
           headerShown: false,
@@ -112,7 +113,8 @@ function Gate() {
           headerTitleStyle: { fontFamily: 'NunitoSans_700Bold' },
           headerShadowVisible: false,
           contentStyle: { backgroundColor: c.background },
-        }}>
+        }}
+      >
         <Stack.Protected guard={!signedIn}>
           <Stack.Screen name="sign-in" />
         </Stack.Protected>

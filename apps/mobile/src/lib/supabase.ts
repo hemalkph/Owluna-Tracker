@@ -21,6 +21,25 @@ const toBytes = (json: string) =>
 
 const keyName = (name: string) => `${name}.key`;
 
+// Serialize writes and removals per slot so simultaneous first saves share a key.
+const pending = new Map<string, Promise<void>>();
+function updateSlot(name: string, write: () => Promise<void>) {
+  const previous = pending.get(name) ?? Promise.resolve();
+  const next = previous.then(write, write).finally(() => {
+    if (pending.get(name) === next) pending.delete(name);
+  });
+  pending.set(name, next);
+  return next;
+}
+
+async function slotKey(name: string) {
+  const hex = await SecureStore.getItemAsync(keyName(name));
+  if (hex) return AESEncryptionKey.import(hex, 'hex');
+  const secret = await AESEncryptionKey.generate();
+  await SecureStore.setItemAsync(keyName(name), await secret.encoded('hex'));
+  return secret;
+}
+
 // The session is AES-GCM encrypted in AsyncStorage and only its key goes to the Android
 // Keystore, because a session is larger than SecureStore is meant to hold.
 export const encryptedStorage = {
@@ -29,19 +48,26 @@ export const encryptedStorage = {
     if (!sealed || !hex) return null;
     try {
       const bytes = await aesDecryptAsync(AESSealedData.fromCombined(sealed), await AESEncryptionKey.import(hex, 'hex'));
-      return String.fromCharCode(...bytes);
+      let json = '';
+      for (let i = 0; i < bytes.length; i += 8192) {
+        json += String.fromCharCode(...bytes.subarray(i, i + 8192));
+      }
+      return json;
     } catch {
       return null; // key and data no longer match, e.g. after a reinstall: treat as signed out
     }
   },
-  async setItem(name: string, value: string) {
-    const secret = await AESEncryptionKey.generate();
-    const sealed = await aesEncryptAsync(toBytes(value), secret);
-    await SecureStore.setItemAsync(keyName(name), await secret.encoded('hex'));
-    await AsyncStorage.setItem(name, (await sealed.combined('base64')) as string);
+  setItem(name: string, value: string) {
+    return updateSlot(name, async () => {
+      const sealed = await aesEncryptAsync(toBytes(value), await slotKey(name));
+      await AsyncStorage.setItem(name, (await sealed.combined('base64')) as string);
+    });
   },
-  async removeItem(name: string) {
-    await Promise.all([AsyncStorage.removeItem(name), SecureStore.deleteItemAsync(keyName(name))]);
+  removeItem(name: string) {
+    return updateSlot(name, async () => {
+      await AsyncStorage.removeItem(name);
+      await SecureStore.deleteItemAsync(keyName(name));
+    });
   },
 };
 

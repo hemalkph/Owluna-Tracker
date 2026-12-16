@@ -1,16 +1,41 @@
 import { CARE_KINDS, radius, spacing, type CareKind } from '@owluna/shared';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { Check } from 'lucide-react-native';
+import {
+  Check,
+  Heart,
+  HeartHandshake,
+  Phone,
+  MessageCircle,
+  Candy,
+  Thermometer,
+  CloudMoon,
+  Mail,
+  Users,
+  PencilLine,
+} from 'lucide-react-native';
 import { useState } from 'react';
 import { ActivityIndicator, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
-import { Chip } from '@/components/chip';
+import { Reveal, SoftPress } from '@/components/motion';
+import { Medallion, Panel } from '@/components/surface';
 import { saveErrorMessage, usePartner, useSendCareRequest } from '@/lib/queries';
 import { type, useColors } from '@/lib/theme';
 
+const icons = {
+  hug: HeartHandshake,
+  call: Phone,
+  talk: MessageCircle,
+  chocolate: Candy,
+  unwell: Thermometer,
+  space: CloudMoon,
+  miss_you: Mail,
+  time_together: Users,
+  custom: PencilLine,
+};
+const options = [...CARE_KINDS, ['custom', 'Write your own'] as const];
 const MAX = 140;
 const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
@@ -43,14 +68,18 @@ export default function Care() {
     body = <ActivityIndicator color={c.accentStrong} />;
   } else if (!connected) {
     body = (
-      <Text style={[type.body, { color: c.text }]}>
-        Connect with your partner in Settings first, then you can ask for care from here.
-      </Text>
+      <Panel title="Partner connection" icon={Heart}>
+        <Text style={[type.body, { color: c.text }]}>
+          Connect with your partner in Settings first, then you can ask for care from here.
+        </Text>
+      </Panel>
     );
   } else if (send.isSuccess) {
     body = (
       <View style={styles.sent} accessibilityLiveRegion="polite">
-        <Check color={c.success} size={40} />
+        <Reveal>
+          <Medallion icon={Check} size={96} />
+        </Reveal>
         <Text role="alert" style={[type.title, { color: c.success }]}>
           Sent to {who}
         </Text>
@@ -60,11 +89,33 @@ export default function Care() {
   } else {
     body = (
       <>
-        <View style={styles.chips}>
-          {CARE_KINDS.map(([value, label]) => (
-            <Chip key={value} label={label} selected={kind === value} onPress={() => setKind(value)} />
-          ))}
-          <Chip label="Write your own" selected={kind === 'custom'} onPress={() => setKind('custom')} />
+        <Reveal style={{ alignItems: 'center', gap: 12 }}>
+          <Medallion icon={Heart} size={76} />
+          <Text style={[type.headline, { color: c.text, textAlign: 'center' }]}>What would help right now?</Text>
+        </Reveal>
+        <View style={styles.chips} role="radiogroup" accessibilityLabel="Request">
+          {options.map(([value, label]) => {
+            const Icon = icons[value];
+            const selected = kind === value;
+            return (
+              <SoftPress
+                key={value}
+                role="radio"
+                aria-checked={selected}
+                accessibilityLabel={label}
+                onPress={() => setKind(value)}
+                disabled={send.isPending}
+                style={[styles.option, selected ? [c.depth.inset, { backgroundColor: c.accentTint }] : c.depth.control]}
+              >
+                {selected ? (
+                  <Check size={24} color={c.accentStrong} />
+                ) : (
+                  <Icon size={24} color={c.accentStrong} strokeWidth={1.75} />
+                )}
+                <Text style={[type.footnote, { textAlign: 'center', color: c.text }]}>{label}</Text>
+              </SoftPress>
+            );
+          })}
         </View>
 
         {kind === 'custom' && (
@@ -78,7 +129,7 @@ export default function Care() {
               autoFocus
               placeholder="What would help right now?"
               placeholderTextColor={c.muted}
-              style={[styles.input, type.body, { color: c.text, backgroundColor: c.surface, borderColor: c.border }]}
+              style={[styles.input, type.body, { color: c.text, ...c.depth.inset, borderColor: c.border }]}
             />
             <Text style={[type.footnote, styles.count, { color: c.muted }]}>
               {message.length}/{MAX}
@@ -101,7 +152,11 @@ export default function Care() {
     <ScrollView
       keyboardShouldPersistTaps="handled"
       style={{ backgroundColor: c.background }}
-      contentContainerStyle={[styles.screen, { paddingTop: insets.top + spacing[4], paddingBottom: insets.bottom + spacing[6] }]}>
+      contentContainerStyle={[
+        styles.screen,
+        { paddingTop: insets.top + spacing[4], paddingBottom: insets.bottom + spacing[6] },
+      ]}
+    >
       <View style={styles.header}>
         <Text role="heading" style={[type.display, { color: c.text }]}>
           I need you
@@ -116,7 +171,17 @@ export default function Care() {
 const styles = StyleSheet.create({
   screen: { padding: spacing[5], gap: spacing[6] },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  option: {
+    width: '30%',
+    flexGrow: 1,
+    borderRadius: 20,
+    padding: 8,
+    minHeight: 92,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
   custom: { gap: spacing[1] },
   input: { minHeight: 96, borderWidth: 1, borderRadius: radius.input, padding: spacing[4], textAlignVertical: 'top' },
   count: { textAlign: 'right' },

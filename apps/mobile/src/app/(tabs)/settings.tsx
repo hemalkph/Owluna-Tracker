@@ -1,3 +1,6 @@
+import { Heading, Panel } from '@/components/surface';
+import { ThemePicker } from '@/components/theme-picker';
+import { HeartHandshake, ShieldCheck, SlidersHorizontal, Users, Palette } from 'lucide-react-native';
 import { radius, spacing } from "@owluna/shared";
 import { useEffect, useState, type ReactNode } from "react";
 import {
@@ -53,9 +56,13 @@ export default function Settings() {
         { paddingTop: insets.top + spacing[4] },
       ]}
     >
+      <Heading title="Settings" icon={SlidersHorizontal} />
+      <Panel title="Appearance" icon={Palette}>
+        <ThemePicker />
+      </Panel>
       {/* Connecting resets sharing to off, so the switches only mean something while connected. */}
       {connected && (
-        <Card title={`Sharing with ${name}`}>
+        <Panel icon={Users} title={`Sharing with ${name}`}>
           {SWITCHES.map(([key, label, what]) => (
             <Row key={key} label={label} hint={`Lets ${name} see ${what}`}>
               <Switch
@@ -65,6 +72,7 @@ export default function Settings() {
                 disabled={!sharing.data}
                 onValueChange={(on) => setSharing.mutate({ [key]: on })}
                 trackColor={{ false: `${c.muted}66`, true: c.accent }}
+                {...(Platform.OS === "web" && { activeThumbColor: c.accentStrong })}
                 thumbColor={sharing.data?.[key] ? c.accentStrong : undefined}
               />
             </Row>
@@ -78,16 +86,16 @@ export default function Settings() {
           {sharing.isError && !sharing.data && (
             <ErrorText>Can’t load your sharing settings right now.</ErrorText>
           )}
-        </Card>
+        </Panel>
       )}
 
-      <Card title="Partner">
+      <Panel icon={HeartHandshake} title="Partner">
         {partner.isPending ? (
           <ActivityIndicator color={c.accentStrong} />
         ) : (
           <PartnerSection partner={partner.data} />
         )}
-      </Card>
+      </Panel>
 
       {Platform.OS !== "web" && <AppLockCard />}
 
@@ -203,7 +211,7 @@ function AppLockCard() {
   };
 
   return (
-    <Card title="Privacy">
+    <Panel icon={ShieldCheck} title="Privacy">
       <Row
         label="App lock"
         hint="Ask for your fingerprint or phone PIN when Owluna opens"
@@ -218,19 +226,7 @@ function AppLockCard() {
         />
       </Row>
       {message && <ErrorText>{message}</ErrorText>}
-    </Card>
-  );
-}
-
-function Card({ title, children }: { title: string; children: ReactNode }) {
-  const c = useColors();
-  return (
-    <View style={[styles.card, { backgroundColor: c.surface }]}>
-      <Text role="heading" style={[type.title, { color: c.text }]}>
-        {title}
-      </Text>
-      {children}
-    </View>
+    </Panel>
   );
 }
 
@@ -266,7 +262,6 @@ function ErrorText({ children }: { children: ReactNode }) {
 
 const styles = StyleSheet.create({
   screen: { padding: spacing[5], gap: spacing[5] },
-  card: { borderRadius: radius.card, padding: spacing[5], gap: spacing[4] },
   row: {
     flexDirection: "row",
     alignItems: "center",

@@ -1,8 +1,31 @@
-import { formatDateKey, isDateKey, painWord, radius, spacing, toLocalDateKey, type DateKey, type Flow } from '@owluna/shared';
+import { Reveal, SoftPress } from '@/components/motion';
+import { Panel, Medallion } from '@/components/surface';
+import {
+  formatDateKey,
+  isDateKey,
+  painWord,
+  radius,
+  spacing,
+  toLocalDateKey,
+  type DateKey,
+  type Flow,
+} from '@owluna/shared';
 import Slider from '@react-native-community/slider';
 import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Lock } from 'lucide-react-native';
+import {
+  Lock,
+  Smile,
+  Meh,
+  Frown,
+  Angry,
+  HeartPulse,
+  Minus,
+  Plus,
+  Droplet,
+  NotebookPen,
+  Activity,
+} from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -58,6 +81,19 @@ function LogForm({ date, initial }: { date: DateKey; initial: DayLog | null }) {
   const [symptoms, setSymptoms] = useState<string[]>(initial?.symptoms ?? []);
   const [note, setNote] = useState(initial?.note ?? '');
 
+  const Face = pain === null ? HeartPulse : pain < 2 ? Smile : pain < 5 ? Meh : pain < 8 ? Frown : Angry;
+  const adjust = (delta: number) => (
+    <SoftPress
+      role="button"
+      accessibilityLabel={delta < 0 ? 'Decrease pain' : 'Increase pain'}
+      disabled={delta < 0 ? pain === 0 : pain === 10}
+      onPress={() => setPain(Math.max(0, Math.min(10, (pain ?? 0) + delta)))}
+      style={[styles.adjust, c.depth.control]}
+    >
+      {delta < 0 ? <Minus color={c.accentStrong} /> : <Plus color={c.accentStrong} />}
+    </SoftPress>
+  );
+
   const toggleSymptom = (s: string) =>
     setSymptoms((now) => (now.includes(s) ? now.filter((x) => x !== s) : [...now, s]));
 
@@ -84,23 +120,41 @@ function LogForm({ date, initial }: { date: DateKey; initial: DayLog | null }) {
 
       <ScrollView
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={[styles.form, { paddingBottom: insets.bottom + spacing[10] }]}>
+        contentContainerStyle={[styles.form, { paddingBottom: insets.bottom + spacing[10] }]}
+      >
         {save.isError && (
           <Text role="alert" style={[type.footnote, { color: c.error }]}>
             {saveErrorMessage(save.error)}
           </Text>
         )}
 
-        <Section title="Pain">
+        <Panel>
           <View style={styles.painRow}>
-            <Text style={[type.headline, { color: pain === null ? c.muted : c.text }]}>
-              {pain === null ? 'Not logged' : `${pain} · ${painWord(pain)}`}
+            <Text role="heading" style={[type.title, { color: c.text }]}>
+              Pain level
             </Text>
-            {pain !== null && <Button label="Clear" variant="plain" onPress={() => setPain(null)} />}
+            <Button label="Clear" variant="plain" disabled={pain === null} onPress={() => setPain(null)} />
+          </View>
+          <View style={styles.painRow}>
+            {adjust(-1)}
+            <View style={{ alignItems: 'center', gap: 8, flex: 1 }}>
+              <Reveal key={String(pain)}>
+                <Medallion icon={Face} size={74} />
+              </Reveal>
+              <Text accessibilityLiveRegion="polite" style={[type.headline, { color: c.text }]}>
+                {pain === null ? 'Not logged' : `${pain} · ${painWord(pain)}`}
+              </Text>
+            </View>
+            {adjust(1)}
           </View>
           <Slider
             accessibilityLabel="Pain level, 0 to 10"
-            accessibilityValue={{ min: 0, max: 10, now: pain ?? 0, text: pain === null ? 'Not logged' : `${pain}, ${painWord(pain)}` }}
+            accessibilityValue={{
+              min: 0,
+              max: 10,
+              now: pain ?? 0,
+              text: pain === null ? 'Not logged' : `${pain}, ${painWord(pain)}`,
+            }}
             minimumValue={0}
             maximumValue={10}
             step={1}
@@ -116,12 +170,17 @@ function LogForm({ date, initial }: { date: DateKey; initial: DayLog | null }) {
             <Text style={[type.footnote, { color: c.muted }]}>0</Text>
             <Text style={[type.footnote, { color: c.muted }]}>10</Text>
           </View>
-        </Section>
+        </Panel>
 
         <Section title="Flow">
           <View style={styles.chips}>
             {FLOWS.map(([value, label]) => (
-              <Chip key={value} label={label} selected={flow === value} onPress={() => setFlow(flow === value ? null : value)} />
+              <Chip
+                key={value}
+                label={label}
+                selected={flow === value}
+                onPress={() => setFlow(flow === value ? null : value)}
+              />
             ))}
           </View>
         </Section>
@@ -129,7 +188,12 @@ function LogForm({ date, initial }: { date: DateKey; initial: DayLog | null }) {
         <Section title="Symptoms">
           <View style={styles.chips}>
             {SYMPTOMS.map(([value, label]) => (
-              <Chip key={value} label={label} selected={symptoms.includes(value)} onPress={() => toggleSymptom(value)} />
+              <Chip
+                key={value}
+                label={label}
+                selected={symptoms.includes(value)}
+                onPress={() => toggleSymptom(value)}
+              />
             ))}
           </View>
         </Section>
@@ -143,7 +207,7 @@ function LogForm({ date, initial }: { date: DateKey; initial: DayLog | null }) {
             maxLength={2000}
             placeholder="Anything you want to remember"
             placeholderTextColor={c.muted}
-            style={[styles.note, type.body, { color: c.text, backgroundColor: c.surface, borderColor: c.border }]}
+            style={[styles.note, type.body, { color: c.text, ...c.depth.inset, borderColor: c.border }]}
           />
           <View style={styles.private}>
             <Lock color={c.muted} size={16} />
@@ -157,11 +221,15 @@ function LogForm({ date, initial }: { date: DateKey; initial: DayLog | null }) {
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   const c = useColors();
+  const Icon = title === 'Flow' ? Droplet : title === 'Symptoms' ? Activity : NotebookPen;
   return (
     <View style={styles.section}>
-      <Text role="heading" style={[type.title, { color: c.text }]}>
-        {title}
-      </Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
+        <Icon color={c.accentStrong} size={20} />
+        <Text role="heading" style={[type.headline, { color: c.text }]}>
+          {title}
+        </Text>
+      </View>
       {children}
     </View>
   );
@@ -187,12 +255,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing[3],
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  form: { padding: spacing[5], gap: spacing[8] },
+  form: { padding: spacing[5], gap: spacing[6] },
   section: { gap: spacing[3] },
   painRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
-  slider: { height: 44 },
+  adjust: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  slider: { height: 44, marginBottom: -12 },
   scale: { flexDirection: 'row', justifyContent: 'space-between' },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   note: {
     minHeight: 120,
     borderWidth: 1,

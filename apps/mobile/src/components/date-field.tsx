@@ -1,7 +1,8 @@
+import { SoftPress } from '@/components/motion';
 import { formatDateKey, isDateKey, radius, spacing, type DateKey } from '@owluna/shared';
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { type, useColors } from '@/lib/theme';
 
@@ -24,7 +25,7 @@ type Props = {
 
 export function DateField({ label, value, onChange, max, placeholder = 'Choose a date' }: Props) {
   const c = useColors();
-  const field = [styles.field, { backgroundColor: c.surface, borderColor: c.border }];
+  const field = [styles.field, { ...c.depth.inset, borderColor: c.border }];
 
   if (Platform.OS === 'ios') {
     return (
@@ -54,9 +55,9 @@ export function DateField({ label, value, onChange, max, placeholder = 'Choose a
   return (
     <View style={styles.group}>
       <Text style={[type.footnote, { color: c.text }]}>{label}</Text>
-      <Pressable role="button" accessibilityLabel={`${label}, ${value ? formatDateKey(value, long) : 'not set'}`} onPress={open} style={field}>
+      <SoftPress role="button" accessibilityLabel={`${label}, ${value ? formatDateKey(value, long) : 'not set'}`} onPress={open} style={field}>
         <Text style={[type.body, { color: value ? c.text : c.muted }]}>{value ? formatDateKey(value, long) : placeholder}</Text>
-      </Pressable>
+      </SoftPress>
     </View>
   );
 }
@@ -80,7 +81,7 @@ function WebDateField({ label, value, onChange, max }: Omit<Props, 'placeholder'
           setText(t);
           if (isDateKey(t) && t <= max) onChange(t);
         }}
-        style={[styles.field, type.body, { color: c.text, backgroundColor: c.surface, borderColor: valid ? c.border : c.error }]}
+        style={[styles.field, type.body, { color: c.text, ...c.depth.inset, borderColor: valid ? c.border : c.error }]}
       />
     </View>
   );

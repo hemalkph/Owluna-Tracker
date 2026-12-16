@@ -1,5 +1,6 @@
+import { SoftPress } from '@/components/motion';
 import { addDays, formatDateKey, spacing, type DateKey } from '@owluna/shared';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { type, useColors } from '@/lib/theme';
 
@@ -31,7 +32,7 @@ type Props = {
 export function MonthGrid({ month, recorded, predicted, today, onSelect }: Props) {
   const c = useColors();
   return (
-    <View role="grid" style={styles.grid}>
+    <View role="grid" style={[styles.grid, c.depth.raised]}>
       <View style={styles.week} role="row">
         {WEEKDAYS.map((d, i) => (
           <Text key={i} accessibilityLabel={WEEKDAY_NAMES[i]} style={[type.footnote, styles.weekday, { color: c.muted }]}>
@@ -56,7 +57,7 @@ export function MonthGrid({ month, recorded, predicted, today, onSelect }: Props
               .filter(Boolean)
               .join(', ');
             return (
-              <Pressable
+              <SoftPress
                 key={day}
                 role="button"
                 accessibilityLabel={future ? label : `${label}. Log this day`}
@@ -67,6 +68,7 @@ export function MonthGrid({ month, recorded, predicted, today, onSelect }: Props
                 <View
                   style={[
                     styles.day,
+                    isToday && c.depth.inset,
                     isRecorded && { backgroundColor: c.period },
                     isPredicted && { borderWidth: 1.5, borderStyle: 'dashed', borderColor: c.predicted },
                     isToday && { borderWidth: 2, borderColor: c.primary },
@@ -75,7 +77,7 @@ export function MonthGrid({ month, recorded, predicted, today, onSelect }: Props
                     {Number(day.slice(8))}
                   </Text>
                 </View>
-              </Pressable>
+              </SoftPress>
             );
           })}
         </View>
@@ -85,7 +87,7 @@ export function MonthGrid({ month, recorded, predicted, today, onSelect }: Props
 }
 
 const styles = StyleSheet.create({
-  grid: { gap: spacing[1] },
+  grid: { gap: spacing[1], paddingVertical: spacing[3], paddingHorizontal: spacing[1], borderRadius: 24 },
   week: { flexDirection: 'row' },
   weekday: { flex: 1, textAlign: 'center', paddingVertical: spacing[2] },
   cell: { flex: 1, aspectRatio: 1, padding: 3 },

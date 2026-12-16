@@ -1,13 +1,14 @@
+import { SoftPress } from '@/components/motion';
 import { radius, spacing } from '@owluna/shared';
 import type { ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text } from 'react-native';
 
 import { type, useColors } from '@/lib/theme';
 
 type Props = {
   label: string;
   onPress: () => void;
-  /** primary: plum pill. tint: lavender pill. plain: text only. */
+  /** primary: pink pill. tint: raised secondary. plain: text only. */
   variant?: 'primary' | 'tint' | 'plain';
   disabled?: boolean;
   busy?: boolean;
@@ -16,12 +17,12 @@ type Props = {
 
 export function Button({ label, onPress, variant = 'primary', disabled = false, busy = false, icon }: Props) {
   const c = useColors();
-  const background = { primary: c.primary, tint: c.accentTint, plain: 'transparent' }[variant];
+  const surface = { primary: c.depth.action, tint: c.depth.control, plain: styles.plain }[variant];
   const foreground = { primary: c.onPrimary, tint: c.text, plain: c.accentStrong }[variant];
   const inactive = disabled || busy;
 
   return (
-    <Pressable
+    <SoftPress
       role="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled: inactive, busy }}
@@ -29,8 +30,8 @@ export function Button({ label, onPress, variant = 'primary', disabled = false, 
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
-        variant === 'plain' && styles.plain,
-        { backgroundColor: background, opacity: disabled ? 0.5 : 1 },
+        surface,
+        disabled && { opacity: 0.55 },
         pressed && styles.pressed,
       ]}>
       {busy ? (
@@ -38,10 +39,10 @@ export function Button({ label, onPress, variant = 'primary', disabled = false, 
       ) : (
         <>
           {icon}
-          <Text style={[type.headline, { color: foreground }]}>{label}</Text>
+          <Text style={[type.headline, { color: foreground, flexShrink: 1, textAlign: 'center' }]}>{label}</Text>
         </>
       )}
-    </Pressable>
+    </SoftPress>
   );
 }
 
@@ -49,7 +50,7 @@ const styles = StyleSheet.create({
   button: {
     minHeight: 52,
     borderRadius: radius.pill,
-    paddingHorizontal: spacing[6],
+    paddingHorizontal: spacing[4],
     flexDirection: 'row',
     gap: spacing[2],
     alignItems: 'center',

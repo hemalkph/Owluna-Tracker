@@ -61,3 +61,59 @@ export const colors: { light: Palette; dark: Palette } = {
 export const radius = { input: 12, card: 20, sheet: 28, pill: 999 } as const;
 
 export const spacing = { 1: 4, 2: 8, 3: 12, 4: 16, 5: 20, 6: 24, 8: 32, 10: 40, 12: 48 } as const;
+
+// Mobile uses a cooler canvas and a deeper pink for small white action labels.
+// Keep the partner dashboard's palette independent.
+type MobilePalette = Palette & {
+  coral: string;
+  blush: string;
+  highlight: string;
+  shade: string;
+};
+
+export const mobileColors: Record<'light' | 'dark', MobilePalette> = {
+  light: {
+    background: '#F0F1F5',
+    surface: '#F6F7FA',
+    text: '#292B34',
+    muted: '#5B6472',
+    primary: '#E01472',
+    onPrimary: '#FFFFFF',
+    accent: '#FF85BC',
+    accentTint: '#FFE1EE',
+    accentStrong: '#B8155C',
+    period: '#FF999B',
+    periodTint: '#FFE3E1',
+    predicted: '#B73748',
+    success: '#22695D',
+    successTint: '#DCF2EC',
+    error: '#B41D35',
+    border: '#D9DCE4',
+    coral: '#FF686F',
+    blush: '#FFC2DC',
+    highlight: '#FFFFFF',
+    shade: '#BFC5D2',
+  },
+  dark: {
+    background: '#22242C',
+    surface: '#2A2D36',
+    text: '#FCF9FA',
+    muted: '#BFC4CF',
+    primary: '#FF88BD',
+    onPrimary: '#381325',
+    accent: '#FF85BC',
+    accentTint: '#50263D',
+    accentStrong: '#FFA7CE',
+    period: '#903841',
+    periodTint: '#4E292F',
+    predicted: '#FF9C9D',
+    success: '#94D9C9',
+    successTint: '#1F423E',
+    error: '#FF9C9D',
+    border: '#424550',
+    coral: '#FF757D',
+    blush: '#FFB7D8',
+    highlight: '#383B48',
+    shade: '#090B12',
+  },
+};

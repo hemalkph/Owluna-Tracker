@@ -1,8 +1,19 @@
-import { addDays, daysBetween, formatDateKey, predictNextPeriod, spacing, toLocalDateKey, type DateKey } from '@owluna/shared';
+import { Heading, Panel } from '@/components/surface';
+import { Reveal, SoftPress } from '@/components/motion';
+import { CalendarHeart, Droplet, ChevronLeft, ChevronRight } from 'lucide-react-native';
+import {
+  formatDateRange,
+  addDays,
+  daysBetween,
+  formatDateKey,
+  predictNextPeriod,
+  spacing,
+  toLocalDateKey,
+  type DateKey,
+} from '@owluna/shared';
 import { router } from 'expo-router';
-import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
@@ -52,15 +63,22 @@ export default function Calendar() {
   const title = formatDateKey(month, { month: 'long', year: 'numeric' });
 
   const arrow = (label: string, icon: ReactNode, n: number) => (
-    <Pressable role="button" accessibilityLabel={label} onPress={() => setMonth(shiftMonth(month, n))} style={styles.arrow}>
+    <SoftPress
+      role="button"
+      accessibilityLabel={label}
+      onPress={() => setMonth(shiftMonth(month, n))}
+      style={({ pressed }) => [styles.arrow, pressed ? c.depth.inset : c.depth.control]}
+    >
       {icon}
-    </Pressable>
+    </SoftPress>
   );
 
   return (
     <ScrollView
       style={{ backgroundColor: c.background }}
-      contentContainerStyle={[styles.screen, { paddingTop: insets.top + spacing[4] }]}>
+      contentContainerStyle={[styles.screen, { paddingTop: insets.top + spacing[4] }]}
+    >
+      <Heading title="Calendar" icon={CalendarHeart} subtitle="Choose a day to open your log" />
       <View style={styles.header}>
         {arrow('Previous month', <ChevronLeft color={c.text} />, -1)}
         <Text role="heading" accessibilityLiveRegion="polite" style={[type.title, { color: c.text }]}>
@@ -69,14 +87,15 @@ export default function Calendar() {
         {arrow('Next month', <ChevronRight color={c.text} />, 1)}
       </View>
 
-      <MonthGrid
-        month={month}
-        recorded={recorded}
-        predicted={predicted}
-        today={today}
-        onSelect={(date) => router.push({ pathname: '/log/[date]', params: { date } })}
-      />
-
+      <Reveal key={month}>
+        <MonthGrid
+          month={month}
+          recorded={recorded}
+          predicted={predicted}
+          today={today}
+          onSelect={(date) => router.push({ pathname: '/log/[date]', params: { date } })}
+        />
+      </Reveal>
       <View style={styles.legend}>
         <View style={styles.legendItem}>
           <View style={[styles.swatch, { backgroundColor: c.period }]} />
@@ -93,7 +112,18 @@ export default function Calendar() {
       </View>
 
       {month !== thisMonth && <Button label="Back to this month" variant="plain" onPress={() => setMonth(thisMonth)} />}
-      <Button label="Manage periods" variant="tint" onPress={() => router.push('/periods')} />
+      <Panel icon={Droplet} title="Next period">
+        <Text style={[type.callout, { color: c.muted }]}>
+          {prediction
+            ? `Estimate · ${formatDateRange(prediction.earliest, prediction.latest)}`
+            : periods.isPending
+              ? 'Loading…'
+              : periods.isError
+                ? 'Couldn’t load your periods.'
+                : 'Add your last period for an estimate.'}
+        </Text>
+        <Button label="Manage periods" onPress={() => router.push('/periods')} />
+      </Panel>
     </ScrollView>
   );
 }
@@ -101,8 +131,8 @@ export default function Calendar() {
 const styles = StyleSheet.create({
   screen: { padding: spacing[5], gap: spacing[5] },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  arrow: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  legend: { flexDirection: 'row', justifyContent: 'center', gap: spacing[5] },
+  arrow: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: spacing[5] },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
   swatch: { width: 16, height: 16, borderRadius: 8 },
 });
