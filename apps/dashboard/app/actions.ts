@@ -159,11 +159,13 @@ export async function setCareStatus(
   status: "acknowledged" | "resolved",
 ): Promise<FormState> {
   const supabase = await createClient();
+  const now = new Date().toISOString();
   const { data, error } = await supabase
     .from("care_requests")
     .update({
       status,
-      ...(status === "resolved" && { resolved_at: new Date().toISOString() }),
+      ...(status === "acknowledged" && { acknowledged_at: now }),
+      ...(status === "resolved" && { resolved_at: now }),
     })
     .eq("id", id)
     .select("id");

@@ -1,40 +1,38 @@
-import { Reveal, SoftPress, Stamp } from '@/components/motion';
-import { Panel, Medallion } from '@/components/surface';
+import { Stamp } from '@/components/motion';
+import { PainInput } from '@/components/pain-check';
+import { Medallion, Panel } from '@/components/surface';
 import {
   formatDateKey,
+  isBleedingFlow,
+  isDateInPeriod,
   isDateKey,
-  painWord,
   radius,
   spacing,
   toLocalDateKey,
   type DateKey,
   type Flow,
 } from '@owluna/shared';
-import Slider from '@react-native-community/slider';
-import * as Haptics from 'expo-haptics';
+import { usePersonal } from '@/lib/personal';
 import { router, useLocalSearchParams } from 'expo-router';
-import {
-  Lock,
-  Smile,
-  Meh,
-  Frown,
-  Angry,
-  HeartPulse,
-  Minus,
-  Plus,
-  Droplet,
-  NotebookPen,
-  Activity,
-  Check,
-} from 'lucide-react-native';
+import { Activity, Check, CloudOff, Droplet, Lock, NotebookPen } from 'lucide-react-native';
 import { useContext, useEffect, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
 import { Chip } from '@/components/chip';
+import { ask } from '@/lib/confirm';
 import { ThemeContext } from '@/lib/preferences';
-import { saveErrorMessage, useDailyLog, useSaveDailyLog, type DayLog } from '@/lib/queries';
+import {
+  isOffline,
+  saveErrorMessage,
+  useDailyLog,
+  usePeriods,
+  useSaveDailyLog,
+  useSavePeriod,
+  type DayLog,
+  type Period,
+} from '@/lib/queries';
 import { useProfile } from '@/lib/session';
 import { type, useColors } from '@/lib/theme';
 
@@ -64,39 +62,51 @@ export default function LogDay() {
   const today = toLocalDateKey(new Date(), profile.timezone);
   const valid = isDateKey(date) && date <= today;
   const log = useDailyLog(valid ? date : today);
+  const periods = usePeriods();
 
   if (!valid) return <Message text="You can only log today or an earlier day." />;
   if (log.isPending) return <ActivityIndicator color={c.accentStrong} style={styles.fill} />;
-  if (log.isError && log.data === undefined) {
+  const offlineStart = log.isError && log.data === undefined && isOffline(log.error);
+  if (log.isError && log.data === undefined && !offlineStart) {
     return <Message text="Can’t load this day right now. Check your connection." retry={() => log.refetch()} />;
   }
   // Keyed by date so the form starts fresh from what's saved for that day.
-  return <LogForm key={date} date={date} initial={log.data} />;
+  return (
+    <LogForm
+      key={date}
+      date={date}
+      today={today}
+      initial={log.data ?? null}
+      periods={periods.data}
+      offline={offlineStart}
+    />
+  );
 }
 
-function LogForm({ date, initial }: { date: DateKey; initial: DayLog | null }) {
+function LogForm({
+  date,
+  today,
+  initial,
+  periods,
+  offline,
+}: {
+  date: DateKey;
+  today: DateKey;
+  initial: DayLog | null;
+  periods: Period[] | undefined;
+  offline: boolean;
+}) {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const save = useSaveDailyLog();
+  const savePeriod = useSavePeriod();
+  const { feedback } = usePersonal();
   const { reduced } = useContext(ThemeContext);
   const [saved, setSaved] = useState(false);
   const [pain, setPain] = useState<number | null>(initial?.pain ?? null);
   const [flow, setFlow] = useState<Flow | null>(initial?.flow ?? null);
   const [symptoms, setSymptoms] = useState<string[]>(initial?.symptoms ?? []);
   const [note, setNote] = useState(initial?.note ?? '');
-
-  const Face = pain === null ? HeartPulse : pain < 2 ? Smile : pain < 5 ? Meh : pain < 8 ? Frown : Angry;
-  const adjust = (delta: number) => (
-    <SoftPress
-      role="button"
-      accessibilityLabel={delta < 0 ? 'Decrease pain' : 'Increase pain'}
-      disabled={delta < 0 ? pain === 0 : pain === 10}
-      onPress={() => setPain(Math.max(0, Math.min(10, (pain ?? 0) + delta)))}
-      style={[styles.adjust, c.depth.control]}
-    >
-      {delta < 0 ? <Minus color={c.accentStrong} /> : <Plus color={c.accentStrong} />}
-    </SoftPress>
-  );
 
   const toggleSymptom = (s: string) =>
     setSymptoms((now) => (now.includes(s) ? now.filter((x) => x !== s) : [...now, s]));
@@ -105,9 +115,24 @@ function LogForm({ date, initial }: { date: DateKey; initial: DayLog | null }) {
     save.mutate(
       { date, log: { pain, flow, symptoms, note } },
       {
-        onSuccess: () => {
-          if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-          setSaved(true);
+        onSuccess: ({ queued }) => {
+          feedback();
+          const newlyBleeding = isBleedingFlow(flow) && initial?.flow !== flow;
+          const shouldPromptPeriod =
+            !queued && newlyBleeding && periods !== undefined && !isDateInPeriod(periods, date, today);
+          if (shouldPromptPeriod) {
+            const when = date === today ? 'today' : formatDateKey(date, { day: 'numeric', month: 'short' });
+            ask(
+              'Mark as period start?',
+              `Add ${when} as the first day of your period?`,
+              'Mark start',
+              'Just save log',
+              () => savePeriod.mutate({ startDate: date, endDate: null }, { onSettled: close }),
+              close,
+            );
+          } else {
+            setSaved(true);
+          }
         },
       },
     );
@@ -126,13 +151,22 @@ function LogForm({ date, initial }: { date: DateKey; initial: DayLog | null }) {
         <Text role="heading" style={[type.headline, { color: c.text }]}>
           {formatDateKey(date, { weekday: 'short', day: 'numeric', month: 'short' })}
         </Text>
-        <Button label="Save" variant="plain" busy={save.isPending} onPress={submit} />
+        <Button label="Save" variant="plain" busy={save.isPending || savePeriod.isPending} onPress={submit} />
       </View>
 
       <ScrollView
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[styles.form, { paddingBottom: insets.bottom + spacing[10] }]}
       >
+        {offline && (
+          <View style={[styles.offlineBanner, c.depth.inset]}>
+            <CloudOff color={c.accentStrong} size={16} />
+            <Text style={[type.footnote, { color: c.muted, flex: 1 }]}>
+              You’re offline. Saving keeps this on your phone and syncs when you’re back online.
+            </Text>
+          </View>
+        )}
+
         {save.isError && (
           <Text role="alert" style={[type.footnote, { color: c.error }]}>
             {saveErrorMessage(save.error)}
@@ -146,41 +180,7 @@ function LogForm({ date, initial }: { date: DateKey; initial: DayLog | null }) {
             </Text>
             <Button label="Clear" variant="plain" disabled={pain === null} onPress={() => setPain(null)} />
           </View>
-          <View style={styles.painRow}>
-            {adjust(-1)}
-            <View style={{ alignItems: 'center', gap: 8, flex: 1 }}>
-              <Reveal key={String(pain)}>
-                <Medallion icon={Face} size={74} />
-              </Reveal>
-              <Text accessibilityLiveRegion="polite" style={[type.headline, { color: c.text }]}>
-                {pain === null ? 'Not logged' : `${pain} · ${painWord(pain)}`}
-              </Text>
-            </View>
-            {adjust(1)}
-          </View>
-          <Slider
-            accessibilityLabel="Pain level, 0 to 10"
-            accessibilityValue={{
-              min: 0,
-              max: 10,
-              now: pain ?? 0,
-              text: pain === null ? 'Not logged' : `${pain}, ${painWord(pain)}`,
-            }}
-            minimumValue={0}
-            maximumValue={10}
-            step={1}
-            value={pain ?? 0}
-            onSlidingStart={() => pain === null && setPain(0)}
-            onValueChange={(v) => setPain(Math.round(v))}
-            minimumTrackTintColor={pain === null ? c.border : c.accent}
-            maximumTrackTintColor={c.accentTint}
-            thumbTintColor={pain === null ? c.muted : c.accentStrong}
-            style={styles.slider}
-          />
-          <View style={styles.scale}>
-            <Text style={[type.footnote, { color: c.muted }]}>0</Text>
-            <Text style={[type.footnote, { color: c.muted }]}>10</Text>
-          </View>
+          <PainInput n={pain} choose={setPain} disabled={save.isPending} />
         </Panel>
 
         <Section title="Flow">
@@ -278,11 +278,15 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   form: { padding: spacing[5], gap: spacing[6] },
+  offlineBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[2],
+    padding: spacing[3],
+    borderRadius: radius.input,
+  },
   section: { gap: spacing[3] },
   painRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
-  adjust: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
-  slider: { height: 44, marginBottom: -12 },
-  scale: { flexDirection: 'row', justifyContent: 'space-between' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   note: {
     minHeight: 120,

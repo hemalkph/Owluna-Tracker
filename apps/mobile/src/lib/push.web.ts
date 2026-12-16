@@ -2,3 +2,6 @@
 export async function registerForPush() {}
 
 export function useOpenNotesOnTap(_enabled: boolean) {}
+
+export async function reminderHour(): Promise<number | null> { return null; }
+export async function setReminder(_hour: number | null) {}

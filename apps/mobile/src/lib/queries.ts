@@ -1,17 +1,23 @@
-import type { CareKind, DateKey, Flow, PeriodEntry } from '@owluna/shared';
+import type { CareKind, DateKey, Flow, PeriodEntry, Tables } from '@owluna/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import {
+  applyDailyLogToCache,
+  saveLog,
+  getQueuedDailyLog,
+  getQueuedDailyLogs,
+  isOffline,
+  loadOfflineQueue,
+  normalizeDailyLog,
+  summarizeDayLog,
+  type DayLog,
+  type DayLogSummary,
+} from './offline-queue';
 import { useSession } from './session';
 import { supabase } from './supabase';
 
+export { isOffline, summarizeDayLog, type DayLog, type DayLogSummary };
 export type Period = { id: string; startDate: DateKey; endDate: DateKey | null };
-export type DayLog = { pain: number | null; flow: Flow | null; symptoms: string[]; note: string };
-
-/** Supabase reports a dropped connection as a fetch failure rather than an error code. */
-export function isOffline(error: unknown) {
-  const message = error instanceof Error ? error.message : String((error as { message?: string })?.message ?? '');
-  return /network request failed|failed to fetch|load failed|network error/i.test(message);
-}
 
 export function saveErrorMessage(error: unknown, verb = 'save') {
   return isOffline(error) ? 'You’re offline. Try again when connected.' : `Couldn’t ${verb}. Please try again.`;
@@ -45,7 +51,12 @@ export function useSavePeriod() {
   return useMutation({
     mutationFn: async ({ id, startDate, endDate }: { id?: string; startDate: DateKey; endDate: DateKey | null }) => {
       const values = { start_date: startDate, end_date: endDate };
-      await run(id ? supabase.from('period_entries').update(values).eq('id', id) : supabase.from('period_entries').insert(values));
+      const row = await run(
+        id
+          ? supabase.from('period_entries').update(values).eq('id', id).select('id, start_date, end_date').single()
+          : supabase.from('period_entries').insert(values).select('id, start_date, end_date').single(),
+      );
+      return { id: row!.id, startDate: row!.start_date, endDate: row!.end_date } as Period;
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['periods'] }),
   });
@@ -61,11 +72,14 @@ export function useDeletePeriod() {
   });
 }
 
-/** Her log for one day, or null when nothing is logged. */
+/** Her log for one day, or null when nothing is logged. Honors any pending offline edit. */
 export function useDailyLog(date: DateKey) {
   return useQuery({
     queryKey: ['daily_log', date],
     queryFn: async (): Promise<DayLog | null> => {
+      await loadOfflineQueue();
+      const queued = getQueuedDailyLog(date);
+      if (queued) return normalizeDailyLog(queued.log);
       const row = await run(
         supabase.from('daily_logs').select('pain, flow, symptoms, note').eq('log_date', date).maybeSingle(),
       );
@@ -74,27 +88,84 @@ export function useDailyLog(date: DateKey) {
   });
 }
 
+/** Lightweight per-day summary (pain / symptoms / note) for every logged day in a month. */
+export function useMonthLogs(month: DateKey) {
+  const first = `${month.slice(0, 7)}-01`;
+  const [y, m] = first.split('-').map(Number);
+  const lastDay = String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, '0');
+  const last = `${first.slice(0, 8)}${lastDay}`;
+
+  return useQuery({
+    queryKey: ['daily_logs_month', first],
+    queryFn: async (): Promise<Record<DateKey, DayLogSummary>> => {
+      await loadOfflineQueue();
+      const summaries: Record<DateKey, DayLogSummary> = {};
+      try {
+        const rows = await run(
+          supabase
+            .from('daily_logs')
+            .select('log_date, pain, flow, symptoms, note')
+            .gte('log_date', first)
+            .lte('log_date', last),
+        );
+        for (const row of rows ?? []) {
+          const summary = summarizeDayLog({
+            pain: row.pain,
+            flow: row.flow as Flow | null,
+            symptoms: row.symptoms,
+            note: row.note ?? '',
+          });
+          if (summary) summaries[row.log_date] = summary;
+        }
+      } catch (err) {
+        if (!isOffline(err)) throw err;
+        const queued = getQueuedDailyLogs();
+        const hasQueuedInMonth = Object.keys(queued).some((d) => d >= first && d <= last);
+        if (!hasQueuedInMonth) throw err;
+      }
+
+      for (const [date, entry] of Object.entries(getQueuedDailyLogs())) {
+        if (date < first || date > last) continue;
+        const summary = summarizeDayLog(normalizeDailyLog(entry.log));
+        if (summary) summaries[date] = summary;
+        else delete summaries[date];
+      }
+      return summaries;
+    },
+  });
+}
+
 export function useSaveDailyLog() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ date, log }: { date: DateKey; log: DayLog }) => {
-      const note = log.note.trim();
-      const empty = log.pain === null && log.flow === null && log.symptoms.length === 0 && note === '';
-      // A day cleared of everything is removed, so it no longer counts as logged.
-      if (empty) {
-        await run(supabase.from('daily_logs').delete().eq('log_date', date));
-      } else {
-        await run(
-          supabase
-            .from('daily_logs')
-            .upsert({ log_date: date, pain: log.pain, flow: log.flow, symptoms: log.symptoms, note: note || null }, {
-              onConflict: 'user_id,log_date',
-            }),
-        );
-      }
-      return empty ? null : { ...log, note };
+    mutationFn: ({ date, log, painOnly }: { date: DateKey; log: DayLog; painOnly?: boolean }) =>
+      saveLog(date, log, !!painOnly),
+    onMutate: ({ date }) => queryClient.cancelQueries({ queryKey: ['daily_log', date] }),
+    onSuccess: ({ saved }, { date }) => applyDailyLogToCache(queryClient, date, saved),
+  });
+}
+
+export type ProfileUpdate = {
+  display_name: string | null;
+  cycle_length: number;
+  period_length: number;
+  timezone: string;
+};
+
+export function useUpdateProfile() {
+  const queryClient = useQueryClient();
+  const userId = useSession().session?.user.id;
+  return useMutation({
+    mutationFn: async (values: ProfileUpdate): Promise<Tables<'profiles'>> => {
+      const row = await run(
+        supabase.from('profiles').update(values).eq('id', userId!).select('*').single(),
+      );
+      return row!;
     },
-    onSuccess: (saved, { date }) => queryClient.setQueryData(['daily_log', date], saved),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(['profile', userId], updated);
+      queryClient.invalidateQueries({ queryKey: ['profile', userId] });
+    },
   });
 }
 
@@ -201,10 +272,60 @@ export function useMarkNoteRead() {
   });
 }
 
+export type CareRequestStatus = 'open' | 'acknowledged' | 'resolved';
+export type CareRequest = {
+  id: string;
+  kind: CareKind;
+  message: string | null;
+  status: CareRequestStatus;
+  createdAt: string;
+  acknowledgedAt: string | null;
+  resolvedAt: string | null;
+};
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Her recent care requests so she sees when her partner saw or resolved one. */
+export function useCareRequests() {
+  const userId = useSession().session?.user.id;
+  return useQuery({
+    queryKey: ['care_requests'],
+    enabled: !!userId,
+    queryFn: async (): Promise<CareRequest[]> => {
+      const rows = await run(
+        supabase
+          .from('care_requests')
+          .select('id, kind, message, status, created_at, acknowledged_at, resolved_at')
+          .eq('requester_id', userId!)
+          .order('created_at', { ascending: false })
+          .limit(10),
+      );
+      return (rows ?? []).map((r) => ({
+        id: r.id,
+        kind: r.kind as CareKind,
+        message: r.message,
+        status: r.status as CareRequestStatus,
+        createdAt: r.created_at,
+        acknowledgedAt: r.acknowledged_at,
+        resolvedAt: r.resolved_at,
+      }));
+    },
+    // Poll gently while a recent request is still waiting for a response or in progress.
+    refetchInterval: (query) => {
+      const latest = query.state.data?.[0];
+      if (!latest || latest.status === 'resolved') return false;
+      const age = Date.now() - new Date(latest.createdAt).getTime();
+      return age < DAY_MS ? 15_000 : false;
+    },
+  });
+}
+
 export function useSendCareRequest() {
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({ partnerId, kind, message }: { partnerId: string; kind: CareKind; message?: string }) => {
       await run(supabase.from('care_requests').insert({ partner_id: partnerId, kind, message: message || null }));
     },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['care_requests'] }),
   });
 }

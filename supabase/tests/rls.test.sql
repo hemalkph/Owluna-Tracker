@@ -4,7 +4,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(68);
+select plan(70);
 
 -- Fictional users, separate from seed.sql
 insert into auth.users (id, email) values
@@ -181,8 +181,11 @@ select throws_ok($$ insert into care_requests (partner_id, kind) values ('a00000
 
 reset role; select pg_temp.login('owl');
 select is((select count(*)::int from care_requests), 1, 'partner sees the care request');
-update care_requests set status = 'acknowledged' where status = 'open';
+update care_requests set status = 'acknowledged', acknowledged_at = now() where status = 'open';
 select is((select status from care_requests), 'acknowledged', 'partner acknowledges the request');
+select isnt((select acknowledged_at from care_requests), null, 'partner stamps acknowledged_at');
+select throws_ok($$ update care_requests set response_notified_at = now() where status = 'acknowledged' $$, '42501', null,
+  'partner cannot forge response_notified_at');
 select throws_ok($$ update care_requests set kind = 'call' where status = 'acknowledged' $$, '42501', null,
   'partner cannot change what she asked for');
 

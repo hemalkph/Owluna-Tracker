@@ -69,18 +69,34 @@ strokes and an accessible name for every icon-only control.
 - The dial reads clockwise from the top. Coral shows the period and pink
   shows elapsed days after it. The marker stops after one turn. Keep the
   actual day number visible even when the estimated start has passed.
-- The dial and pain meter open the daily log. The meter displays the saved
-  0–10 value. A plus indicates no value. Only Save commits edits.
+- The dial opens the full daily log. The pain meter opens a quick check-in
+  sheet with the same Glide slider, step buttons, or optional Tap grid.
+  A plus means unlogged. Zero is an explicit score. Only Save commits edits.
+  Send only the date and pain when editing pain alone. Keep a previously
+  queued full edit intact, including symptoms, flow and the private note.
+- Keep the owl optional and nicknames stable until tapped. The owl's small
+  envelope indicates an unread note. Only display a partner response after
+  the request status changes on the server.
+- A long press on a note or its heart action toggles a local favorite. Never
+  copy the note body into preferences. Only display accessible, delivered notes.
+- Comfort mode is an explicit, session-only choice. Keep pain logging and
+  care requests close, reduce reflections, pause motion and haptics, and
+  let her choose favorite activities and whether to show a favorite note.
+- Daily reminders are off initially and run on the phone at local time.
+  Keep the notification generic, cancel it on sign-out, and open Home.
 - Period estimates include the date range. Calendar uses a dashed outline
   for estimates, filled days for periods and a solid outline for today.
-- History compares up to four completed cycles of 15–90 days on the same scale.
+- History starts with four completed cycles of 15–90 days and can expand to all valid cycles.
   Tap a row for exact dates and duration. Without a recorded end, the bar shows total length only.
-- The selected tab carries a label. All four tabs retain accessible names.
+- Label all four tabs and move the raised pink pill beneath the selected tab.
   Selected chips show a check without changing their footprint.
 
 ## Motion and accessibility
 
-Use `SoftPress` for a short spring on press and release. `Reveal` moves
+Use `SoftPress` for a 75 ms press and a spring release (stiffness 280,
+damping 22). Use `useTravel` for the dial, calendar, navigation and sheets
+(stiffness 260, damping 24). Keep travel short, shadows grounded, and
+numbers stationary. A 350 ms fade softens changes between themes. `Reveal` moves
 new content up seven points over 280 ms. Use it on a change of context,
 such as a new month or onboarding step. `useMeter` moves the pain fill and
 marker together over 330 ms. Avoid looping animations. Reduce Motion

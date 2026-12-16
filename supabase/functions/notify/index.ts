@@ -1,6 +1,7 @@
-// Sends the two Owluna notifications. pg_cron calls this every minute.
-//   Notes that are due  -> Expo push to her phone.
-//   New care requests   -> Web Push to his browser.
+// Sends Owluna notifications. pg_cron calls this every minute.
+//   Notes that are due      -> Expo push to her phone.
+//   New care requests       -> Web Push to his browser.
+//   Care request responses  -> Quiet Expo push to her phone.
 // Each run first claims rows with one UPDATE, so overlapping runs never send twice.
 // If sending fails the claim is undone and the next run tries again.
 // Payloads carry only the fixed copy below: never note text, request text or health data.
@@ -12,6 +13,8 @@ import { timingSafeEqual } from "node:crypto";
 const TITLE = "Owluna";
 const NOTE_BODY = "A new note is waiting for you.";
 const CARE_BODY = "You have a new care request.";
+const CARE_ACK_BODY = "Your partner saw your care request.";
+const CARE_RESOLVED_BODY = "Your partner responded to your care request.";
 const EXPO_SEND_URL = "https://exp.host/--/api/v2/push/send";
 
 const env = (name: string) => Deno.env.get(name) ?? "";
@@ -24,12 +27,19 @@ Deno.serve(async (req) => {
   if (!authorised(req.headers.get("x-notify-secret"))) {
     return new Response("Unauthorized", { status: 401 });
   }
-  const [notes, care] = await Promise.allSettled([notifyNotes(), notifyCare()]);
-  for (const r of [notes, care]) if (r.status === "rejected") console.error("notify failed:", r.reason);
+  const [notes, care, careResponses] = await Promise.allSettled([
+    notifyNotes(),
+    notifyCare(),
+    notifyCareResponses(),
+  ]);
+  for (const r of [notes, care, careResponses]) {
+    if (r.status === "rejected") console.error("notify failed:", r.reason);
+  }
   const count = (r: PromiseSettledResult<number>) => (r.status === "fulfilled" ? r.value : null);
+  const anyFailed = notes.status === "rejected" || care.status === "rejected" || careResponses.status === "rejected";
   return Response.json(
-    { notes: count(notes), care: count(care) },
-    { status: notes.status === "rejected" || care.status === "rejected" ? 500 : 200 },
+    { notes: count(notes), care: count(care), careResponses: count(careResponses) },
+    { status: anyFailed ? 500 : 200 },
   );
 });
 
@@ -49,7 +59,17 @@ async function notifyNotes() {
     .is("cancelled_at", null)
     .select("id, recipient_id");
   if (error) throw error;
-  const failed = await sendToEach(data.map((n) => n.recipient_id), pushToPhones);
+  const failed = await sendToEach(
+    data.map((n) => n.recipient_id),
+    (userId) =>
+      pushToPhones(userId, {
+        body: NOTE_BODY,
+        sound: "default",
+        channelId: "notes",
+        priority: "high",
+        data: { screen: "notes" },
+      }),
+  );
   await unclaim("love_notes", "delivered_at", data.filter((n) => failed.has(n.recipient_id)).map((n) => n.id));
   return data.length;
 }
@@ -65,6 +85,37 @@ async function notifyCare() {
   if (error) throw error;
   const failed = await sendToEach(data.map((r) => r.partner_id), pushToBrowsers);
   await unclaim("care_requests", "notified_at", data.filter((r) => failed.has(r.partner_id)).map((r) => r.id));
+  return data.length;
+}
+
+async function notifyCareResponses() {
+  const now = new Date().toISOString();
+  const { data, error } = await db
+    .from("care_requests")
+    .update({ response_notified_at: now })
+    .in("status", ["acknowledged", "resolved"])
+    .is("response_notified_at", null)
+    .select("id, requester_id, status");
+  if (error) throw error;
+  const statusByUser = new Map<string, string>();
+  for (const r of data) {
+    if (statusByUser.get(r.requester_id) !== "acknowledged") {
+      statusByUser.set(r.requester_id, r.status);
+    }
+  }
+  const failed = await sendToEach([...statusByUser.keys()], (userId) =>
+    pushToPhones(userId, {
+      body: statusByUser.get(userId) === "acknowledged" ? CARE_ACK_BODY : CARE_RESOLVED_BODY,
+      channelId: "care",
+      priority: "default",
+      data: { screen: "care", quiet: true },
+    }),
+  );
+  await unclaim(
+    "care_requests",
+    "response_notified_at",
+    data.filter((r) => failed.has(r.requester_id)).map((r) => r.id),
+  );
   return data.length;
 }
 
@@ -87,8 +138,16 @@ async function unclaim(table: "love_notes" | "care_requests", column: string, id
   if (error) console.error("unclaim failed:", error.message);
 }
 
+type ExpoMessage = {
+  body: string;
+  sound?: "default";
+  channelId: string;
+  priority: "default" | "high";
+  data?: Record<string, unknown>;
+};
+
 /** True once a phone accepted it, or when she has no phone left to send to. */
-async function pushToPhones(userId: string) {
+async function pushToPhones(userId: string, message: ExpoMessage) {
   const { data: tokens, error } = await db.from("device_tokens").select("expo_push_token").eq("user_id", userId);
   if (error) throw error;
   if (!tokens.length) return true;
@@ -100,10 +159,11 @@ async function pushToPhones(userId: string) {
       tokens.map((t) => ({
         to: t.expo_push_token,
         title: TITLE,
-        body: NOTE_BODY,
-        sound: "default",
-        channelId: "notes",
-        priority: "high",
+        body: message.body,
+        ...(message.sound && { sound: message.sound }),
+        channelId: message.channelId,
+        priority: message.priority,
+        ...(message.data && { data: message.data }),
       })),
     ),
   });

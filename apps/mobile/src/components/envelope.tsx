@@ -1,96 +1,60 @@
-import * as Haptics from 'expo-haptics';
 import { Heart } from 'lucide-react-native';
-import { useContext, useEffect, useState, type ReactNode } from 'react';
-import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
+import { Animated, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-
-import { ThemeContext } from '@/lib/preferences';
 import { useColors } from '@/lib/theme';
+import { useBeat } from './motion';
 
-const native = Platform.OS !== 'web';
-const W = 132;
-const H = 88;
-const FLAP = 56;
-
-/**
- * An envelope that opens once, then lets the letter (children) rise out of it.
- * `fresh` is read on mount only: an unread note gets the opening, a read one shows open.
- */
-export function Envelope({ fresh, header, children }: { fresh: boolean; header: ReactNode; children: ReactNode }) {
+export function Envelope({ open = false }: { open?: boolean }) {
   const c = useColors();
-  const { reduced } = useContext(ThemeContext);
-  const [play] = useState(fresh && !reduced);
-  const [flap] = useState(() => new Animated.Value(play ? 0 : 1));
-  const [paper] = useState(() => new Animated.Value(play ? 0 : 1));
-
-  useEffect(() => {
-    if (!play) return;
-    const opening = Animated.sequence([
-      Animated.delay(250),
-      Animated.timing(flap, { toValue: 1, duration: 450, easing: Easing.inOut(Easing.cubic), useNativeDriver: native }),
-    ]);
-    opening.start(({ finished }) => {
-      if (!finished) return;
-      if (native) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      Animated.spring(paper, { toValue: 1, stiffness: 280, damping: 22, useNativeDriver: native }).start();
-    });
-    return () => opening.stop();
-  }, [play, flap, paper]);
-
+  const t = useBeat('letter', 760);
+  const w = open ? 84 : 46;
+  const h = w * 0.7;
+  const angle = t.interpolate({ inputRange: [0, 0.48, 1], outputRange: ['0deg', '180deg', '180deg'] });
+  const lift = t.interpolate({ inputRange: [0, 0.38, 0.86, 1], outputRange: [0, 0, -h * 0.51, -h * 0.45] });
   return (
-    <>
-      <View style={styles.head}>
-        <View style={styles.envelope} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <View style={[styles.body, c.depth.raised]}>
-            <Svg width={W} height={H} style={StyleSheet.absoluteFill}>
-              <Path d={`M8 ${H - 6} L${W / 2} ${H * 0.45} L${W - 8} ${H - 6}`} stroke={c.border} strokeWidth={2} fill="none" />
-            </Svg>
+    <View style={{ width: w, height: open ? w * 1.16 : w, justifyContent: open ? 'flex-end' : 'center' }}>
+      <View style={[c.depth.bead, { width: w, height: h, borderRadius: w * 0.13 }]}>
+        {open && (
+          <Animated.View
+            style={{
+              position: 'absolute',
+              width: w * 0.82,
+              left: w * 0.09,
+              height: h * 0.84,
+              top: 4,
+              borderRadius: 7,
+              backgroundColor: c.surface,
+              alignItems: 'center',
+              paddingTop: 6,
+              transform: [{ translateY: lift }],
+            }}
+          >
+            <Heart size={19} color={c.accentStrong} fill={c.accent} />
+          </Animated.View>
+        )}
+        <Svg width={w} height={h} viewBox="0 0 100 70">
+          <Path d="M0 10 L50 41 L100 10 V57 Q100 70 87 70 H13 Q0 70 0 57Z" fill={c.arcPink} />
+          <Path d="M2 64 L49 31 L98 64 Q95 70 86 70 H14 Q6 70 2 64" fill={c.accent} />
+        </Svg>
+        <Animated.View
+          style={[
+            StyleSheet.absoluteFill,
+            {
+              transform: open
+                ? [{ perspective: 480 }, { translateY: -h / 2 }, { rotateX: angle }, { translateY: h / 2 }]
+                : [],
+              opacity: open ? t.interpolate({ inputRange: [0, 0.32, 0.48, 1], outputRange: [1, 1, 0, 0] }) : 1,
+            },
+          ]}
+        >
+          <Svg width={w} height={h} viewBox="0 0 100 70">
+            <Path d="M0 11 Q0 0 12 0 H88 Q100 0 100 11 L56 42 Q50 46 44 42Z" fill={c.blush} />
+          </Svg>
+          <View style={{ position: 'absolute', top: h * 0.35, alignSelf: 'center' }}>
+            <Heart color={c.beadInk} fill={c.beadInk} size={w * 0.27} />
           </View>
-          <Animated.View
-            style={[
-              styles.flap,
-              {
-                transform: [
-                  { perspective: 800 },
-                  { rotateX: flap.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '180deg'] }) },
-                ],
-              },
-            ]}
-          >
-            <Svg width={W} height={FLAP}>
-              <Path
-                d={`M2 2 L${W / 2} ${FLAP - 4} L${W - 2} 2 Z`}
-                fill={c.accentTint}
-                stroke={c.border}
-                strokeWidth={2}
-                strokeLinejoin="round"
-              />
-            </Svg>
-          </Animated.View>
-          <Animated.View
-            style={[styles.seal, { opacity: flap.interpolate({ inputRange: [0, 0.3], outputRange: [1, 0], extrapolate: 'clamp' }) }]}
-          >
-            <Heart size={22} color={c.accentStrong} fill={c.accentStrong} />
-          </Animated.View>
-        </View>
-        {header}
+        </Animated.View>
       </View>
-      <Animated.View
-        style={{
-          opacity: paper,
-          transform: [{ translateY: paper.interpolate({ inputRange: [0, 1], outputRange: [-24, 0] }) }],
-        }}
-      >
-        {children}
-      </Animated.View>
-    </>
+    </View>
   );
 }
-
-const styles = StyleSheet.create({
-  head: { alignItems: 'center', gap: 8, paddingTop: FLAP, paddingBottom: 16 },
-  envelope: { width: W, height: H, marginBottom: 8 },
-  body: { position: 'absolute', inset: 0, borderRadius: 14 },
-  flap: { position: 'absolute', top: 0, left: 0, transformOrigin: 'top' },
-  seal: { position: 'absolute', top: FLAP - 24, left: W / 2 - 11 },
-});

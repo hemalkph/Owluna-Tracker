@@ -22,3 +22,22 @@ export function careLabel(kind: string, message: string | null): string {
   if (kind === 'custom') return message ?? 'Custom request';
   return CARE_KINDS.find(([value]) => value === kind)?.[1] ?? kind;
 }
+
+export type PetName = {
+  label: string;
+  /** Accessible pronunciation when rendered in Sinhala script. */
+  spoken: string;
+  script: 'latin' | 'sinhala';
+};
+
+/** Her pet names rotated in greetings, including Chuti amma in Sinhala. */
+export const PET_NAMES: readonly PetName[] = [
+  { label: 'Saa', spoken: 'Saa', script: 'latin' },
+  { label: 'Chuti amma', spoken: 'Chuti amma', script: 'latin' },
+  { label: 'චූටි අම්මා', spoken: 'Chuti amma', script: 'sinhala' },
+] as const;
+
+/** Picks a deterministic starting index within PET_NAMES for any integer seed. */
+export function petNameIndex(seed: number): number {
+  return ((seed % PET_NAMES.length) + PET_NAMES.length) % PET_NAMES.length;
+}

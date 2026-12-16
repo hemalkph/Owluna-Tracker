@@ -1,5 +1,14 @@
 import { expect, test } from 'vitest';
-import { cycleHistory, computeCycleStats, currentCycleDay, predictNextPeriod } from './cycle';
+import {
+  activeOpenPeriod,
+  computeCycleStats,
+  currentCycleDay,
+  cycleHistory,
+  isBleedingFlow,
+  isDateInPeriod,
+  periodCoveringDate,
+  predictNextPeriod,
+} from './cycle';
 import type { PeriodEntry } from './types';
 
 const defaults = { cycleLength: 28, periodLength: 5 };
@@ -99,4 +108,40 @@ test('history skips a 120-day gap and keeps normal cycles on either side', () =>
     { startDate: '2026-05-29', lastDay: '2026-06-25', days: 28, recorded: null },
     { startDate: '2026-01-01', lastDay: '2026-01-28', days: 28, recorded: 5 },
   ]);
+});
+
+test('isBleedingFlow distinguishes bleeding from none and null', () => {
+  expect(isBleedingFlow(null)).toBe(false);
+  expect(isBleedingFlow(undefined)).toBe(false);
+  expect(isBleedingFlow('none')).toBe(false);
+  expect(isBleedingFlow('spotting')).toBe(true);
+  expect(isBleedingFlow('light')).toBe(true);
+  expect(isBleedingFlow('medium')).toBe(true);
+  expect(isBleedingFlow('heavy')).toBe(true);
+});
+
+test('activeOpenPeriod finds an ongoing period within 15 days and ignores closed or stale ones', () => {
+  const entries = [
+    { id: 'old', startDate: '2026-01-01', endDate: null },
+    { id: 'closed', startDate: '2026-02-01', endDate: '2026-02-05' },
+    { id: 'open', startDate: '2026-03-01', endDate: null },
+  ];
+  expect(activeOpenPeriod(entries, '2026-03-01')?.id).toBe('open');
+  expect(activeOpenPeriod(entries, '2026-03-15')?.id).toBe('open');
+  expect(activeOpenPeriod(entries, '2026-03-16')).toBeNull();
+  expect(activeOpenPeriod(entries, '2026-02-03')).toBeNull();
+});
+
+test('periodCoveringDate and isDateInPeriod handle closed and open periods', () => {
+  const entries = [
+    e('2026-01-01', '2026-01-05'),
+    e('2026-02-01', null),
+  ];
+  expect(isDateInPeriod(entries, '2026-01-01', '2026-02-10')).toBe(true);
+  expect(isDateInPeriod(entries, '2026-01-05', '2026-02-10')).toBe(true);
+  expect(isDateInPeriod(entries, '2026-01-06', '2026-02-10')).toBe(false);
+  expect(isDateInPeriod(entries, '2026-02-04', '2026-02-10')).toBe(true);
+  expect(isDateInPeriod(entries, '2026-02-11', '2026-02-10')).toBe(false);
+  expect(periodCoveringDate(entries, '2026-02-15', '2026-02-20')?.startDate).toBe('2026-02-01');
+  expect(periodCoveringDate(entries, '2026-02-16', '2026-02-20')).toBeNull();
 });
