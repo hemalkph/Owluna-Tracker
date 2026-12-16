@@ -3,37 +3,42 @@
 @import "shadcn/tailwind.css";
 
 /*
- * Owluna tokens arrive as --ow-* (injected in app/layout.tsx, light or dark by system setting).
- * shadcn's variables point at them, so its components wear the Owluna palette.
+ * Her app's tokens arrive as --ow-* (injected in app/layout.tsx, light or dark by system setting).
+ * Surfaces stay neutral graphite; her pink is only for the primary action, the selection,
+ * the cycle ring and the pain line.
  */
 :root {
   --background: var(--ow-background);
   --foreground: var(--ow-text);
-  --card: var(--ow-surface);
+  --card: var(--ow-highlight);
   --card-foreground: var(--ow-text);
-  --popover: var(--ow-surface);
+  --popover: var(--ow-highlight);
   --popover-foreground: var(--ow-text);
   --primary: var(--ow-primary);
   --primary-foreground: var(--ow-onPrimary);
-  --secondary: var(--ow-accentTint);
+  --secondary: color-mix(in oklch, var(--ow-text) 6%, var(--card));
   --secondary-foreground: var(--ow-text);
-  --muted: var(--ow-accentTint);
+  --muted: color-mix(in oklch, var(--ow-text) 5%, var(--card));
   --muted-foreground: var(--ow-muted);
-  --accent: var(--ow-accentTint);
+  --accent: color-mix(in oklch, var(--ow-text) 6%, var(--card));
   --accent-foreground: var(--ow-text);
   --destructive: var(--ow-error);
-  --border: var(--ow-border);
-  --input: var(--ow-muted);
+  --border: color-mix(in oklch, var(--ow-text) 9%, transparent);
+  --input: color-mix(in oklch, var(--ow-text) 14%, transparent);
   --ring: var(--ow-accentStrong);
-  /* Pain line: checked against the card surface for contrast, lightness and chroma. */
-  --chart-1: var(--ow-accentStrong);
+  /* Pain line and period bands: checked against the card surface by dataviz's validator. */
+  --chart-1: var(--ow-primary);
   --chart-2: var(--ow-periodTint);
-  --radius: 1rem;
+  --radius: 0.625rem;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --shadow-card: 0 1px 2px rgb(41 43 52 / 0.04), 0 8px 24px rgb(41 43 52 / 0.05);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --chart-1: #a982e0;
+    --card: var(--ow-surface);
+    --popover: var(--ow-highlight);
+    --shadow-card: none;
   }
 }
 
@@ -60,23 +65,28 @@
   --color-chart-2: var(--chart-2);
 
   /* Owluna roles shadcn has no name for. */
-  --color-lavender: var(--ow-accent);
   --color-link: var(--ow-accentStrong);
   --color-period: var(--ow-period);
   --color-period-tint: var(--ow-periodTint);
   --color-predicted: var(--ow-predicted);
   --color-success: var(--ow-success);
   --color-success-tint: var(--ow-successTint);
+  --color-coral: var(--ow-coral);
+  --color-blush: var(--ow-blush);
+  --color-accent-tint: var(--ow-accentTint);
 
-  --font-display: var(--font-lora);
   --font-sans: var(--font-nunito-sans);
-  --font-heading: var(--font-lora);
+  --font-heading: var(--font-nunito-sans);
 
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
+  --ease-owl: var(--ease);
+  --shadow-card: var(--shadow-card);
+
+  /* Controls 10, cards 16, panels 20. */
+  --radius-sm: 6px;
+  --radius-md: 8px;
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-xl: 16px;
+  --radius-2xl: 20px;
 }
 
 @layer base {
@@ -85,9 +95,42 @@
   }
   body {
     @apply bg-background text-foreground font-sans;
+    font-feature-settings: "tnum";
   }
   button:not(:disabled),
   [role="button"]:not(:disabled) {
     cursor: pointer;
+  }
+}
+
+/* The one material moment in the chrome: her app's liquid tab bar, as frosted glass on phones. */
+.glass {
+  background: color-mix(in oklch, var(--card) 72%, transparent);
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  border: 1px solid color-mix(in oklch, var(--ow-text) 10%, transparent);
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklch, white 40%, transparent),
+    0 8px 24px rgb(9 11 18 / 0.12);
+}
+
+/* The cycle ring draws itself once when the page opens. */
+@keyframes ring-draw {
+  from {
+    stroke-dashoffset: var(--ring-length);
+  }
+}
+.ring-draw {
+  animation: ring-draw 900ms var(--ease) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ring-draw {
+    animation: none;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0ms !important;
   }
 }

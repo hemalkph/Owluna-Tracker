@@ -1,26 +1,17 @@
 import { careLabel } from "@owluna/shared";
 import { Suspense } from "react";
 
+import { CareList } from "@/components/care-list";
 import { EnableAlerts } from "@/components/enable-alerts";
-import { Loading } from "@/components/loading";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { formatTime } from "@/lib/format";
-import { getConnection } from "@/lib/partner";
+import { PageHeader } from "@/components/page-header";
+import { Skeleton } from "@/components/ui/skeleton";
+import { formatAgo, formatTime } from "@/lib/format";
+import { connection } from "@/lib/her";
 import { createClient } from "@/lib/supabase/server";
-
-import { StatusButtons } from "./status-buttons";
-
-const ORDER: Record<string, number> = { open: 0, acknowledged: 1, resolved: 2 };
-const LABEL: Record<string, string> = {
-  open: "New",
-  acknowledged: "On my way",
-  resolved: "Resolved",
-};
 
 export default function RequestsPage() {
   return (
-    <Suspense fallback={<Loading />}>
+    <Suspense fallback={<RequestsSkeleton />}>
       <Requests />
     </Suspense>
   );
@@ -28,79 +19,62 @@ export default function RequestsPage() {
 
 async function Requests() {
   const supabase = await createClient();
-  const [{ connected }, requests] = await Promise.all([
-    getConnection(supabase),
+  const [{ connected, name }, requests] = await Promise.all([
+    connection(),
     supabase
       .from("care_requests")
       .select("id, kind, message, status, created_at, resolved_at")
       .order("created_at", { ascending: false })
       .limit(100),
   ]);
-  // Open first, then on my way, then resolved; newest first within each.
-  const list = [...(requests.data ?? [])].sort(
-    (a, b) => ORDER[a.status] - ORDER[b.status],
-  );
+  const items = (requests.data ?? []).map((r) => ({
+    id: r.id,
+    label: careLabel(r.kind, r.message),
+    status: r.status,
+    when: r.resolved_at
+      ? `asked ${formatTime(r.created_at)}`
+      : formatAgo(r.created_at),
+  }));
 
   return (
-    <div className="grid gap-6">
-      <h1 className="font-display text-3xl font-semibold">Care requests</h1>
-      <EnableAlerts />
-      <Card>
-        <CardHeader>
-          <CardTitle>From her</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {!connected ? (
-            <p className="text-muted-foreground">
-              Connect with her first to see her requests.
-            </p>
-          ) : requests.error ? (
-            <p className="text-muted-foreground">
-              Couldn’t load requests. Refresh to try again.
-            </p>
-          ) : list.length ? (
-            <ul className="divide-y">
-              {list.map((r) => (
-                <li
-                  key={r.id}
-                  className="flex items-center justify-between gap-4 py-4"
-                >
-                  <div className="grid gap-1">
-                    <p
-                      className={
-                        r.status === "resolved"
-                          ? "text-muted-foreground"
-                          : "font-semibold"
-                      }
-                    >
-                      {careLabel(r.kind, r.message)}
-                    </p>
-                    <p className="text-muted-foreground text-sm">
-                      {formatTime(r.created_at)}
-                      {r.resolved_at &&
-                        ` · resolved ${formatTime(r.resolved_at)}`}
-                    </p>
-                  </div>
-                  {r.status === "resolved" ? (
-                    <Badge variant="secondary">{LABEL.resolved}</Badge>
-                  ) : (
-                    <div className="flex items-center gap-3">
-                      <Badge
-                        variant={r.status === "open" ? "default" : "secondary"}
-                      >
-                        {LABEL[r.status]}
-                      </Badge>
-                      <StatusButtons id={r.id} status={r.status} />
-                    </div>
-                  )}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-muted-foreground">No requests yet.</p>
-          )}
-        </CardContent>
-      </Card>
-    </div>
+    <>
+      <PageHeader
+        title="Care requests"
+        description={`When ${name === "her" ? "she" : name} asks for you, it shows here first`}
+      />
+      <div className="mb-6">
+        <EnableAlerts />
+      </div>
+      {!connected ? (
+        <p className="text-muted-foreground">
+          Connect with her first to see her requests.
+        </p>
+      ) : requests.error ? (
+        <p className="text-muted-foreground">
+          Couldn’t load requests. Refresh to try again.
+        </p>
+      ) : items.length ? (
+        <div className="max-w-3xl">
+          <CareList requests={items} name={name} />
+        </div>
+      ) : (
+        <p className="text-muted-foreground">No requests yet.</p>
+      )}
+    </>
+  );
+}
+
+function RequestsSkeleton() {
+  return (
+    <>
+      <div className="mb-8 grid gap-2">
+        <Skeleton className="h-8 w-52" />
+        <Skeleton className="h-4 w-72" />
+      </div>
+      <div className="grid max-w-3xl gap-3">
+        <Skeleton className="h-[84px] rounded-xl" />
+        <Skeleton className="h-[84px] rounded-xl" />
+      </div>
+    </>
   );
 }

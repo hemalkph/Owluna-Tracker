@@ -30,17 +30,20 @@ const short = (d: string) =>
 export function PainChart({
   days,
   periods,
+  dots,
 }: {
   days: PainDay[];
   periods: { from: string; to: string }[];
+  /** Larger dots over 30 days; smaller over 90, where they would crowd the line. */
+  dots: boolean;
 }) {
   return (
-    <ChartContainer config={config} className="aspect-auto h-64 w-full">
+    <ChartContainer config={config} className="aspect-auto h-80 w-full">
       <LineChart
         data={days}
         margin={{ top: 8, right: 8, bottom: 0, left: -16 }}
       >
-        <CartesianGrid vertical={false} />
+        <CartesianGrid vertical={false} stroke="var(--border)" />
         {/* Period days as a quiet band behind the line. */}
         {periods.map((p) => (
           <ReferenceArea
@@ -48,7 +51,7 @@ export function PainChart({
             x1={p.from}
             x2={p.to}
             fill="var(--chart-2)"
-            fillOpacity={1}
+            fillOpacity={0.7}
             ifOverflow="hidden"
           />
         ))}
@@ -57,8 +60,9 @@ export function PainChart({
           tickFormatter={short}
           tickLine={false}
           axisLine={false}
-          minTickGap={32}
-          tickMargin={8}
+          minTickGap={40}
+          tickMargin={10}
+          tick={{ fontSize: 12, fill: "var(--muted-foreground)" }}
         />
         <YAxis
           domain={[0, 10]}
@@ -66,6 +70,7 @@ export function PainChart({
           tickLine={false}
           axisLine={false}
           width={40}
+          tick={{ fontSize: 12, fill: "var(--muted-foreground)" }}
         />
         <ChartTooltip
           cursor={{ stroke: "var(--border)" }}
@@ -90,14 +95,15 @@ export function PainChart({
         />
         <Line
           dataKey="pain"
-          type="linear"
+          type="monotone"
           stroke="var(--color-pain)"
           strokeWidth={2}
+          // Every shared day gets a dot, so a day with no neighbours still shows.
           dot={{
-            r: 4,
+            r: dots ? 3.5 : 2.5,
             fill: "var(--color-pain)",
             stroke: "var(--card)",
-            strokeWidth: 2,
+            strokeWidth: dots ? 2 : 1,
           }}
           activeDot={{ r: 6, stroke: "var(--card)", strokeWidth: 2 }}
           connectNulls={false}

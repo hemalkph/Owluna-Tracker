@@ -1,35 +1,29 @@
 import {
   addDays,
   careLabel,
-  currentCycleDay,
+  daysBetween,
   formatDateKey,
   formatDateRange,
   painWord,
-  predictNextPeriod,
-  toLocalDateKey,
-  type PeriodEntry,
 } from "@owluna/shared";
+import { ArrowRight, Lock } from "lucide-react";
 import Link from "next/link";
-import { Suspense, type ReactNode } from "react";
+import { Suspense } from "react";
 
-import { Badge } from "@/components/ui/badge";
+import { CareList } from "@/components/care-list";
+import { CycleRing } from "@/components/cycle-ring";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { formatTime } from "@/lib/format";
-import { getConnection } from "@/lib/partner";
+import { Card, CardContent } from "@/components/ui/card";
+import { NumberTicker } from "@/components/ui/number-ticker";
+import { Skeleton } from "@/components/ui/skeleton";
+import { formatAgo, formatToday, noteStatus } from "@/lib/format";
+import { connection, herTimezone, sharedCycle } from "@/lib/her";
 import { createClient } from "@/lib/supabase/server";
-
-import { Loading } from "@/components/loading";
 
 export default function OverviewPage() {
   return (
-    <Suspense fallback={<Loading />}>
+    <Suspense fallback={<OverviewSkeleton />}>
       <Overview />
     </Suspense>
   );
@@ -37,33 +31,36 @@ export default function OverviewPage() {
 
 async function Overview() {
   const supabase = await createClient();
-  const { connected, name } = await getConnection(supabase);
+  const [{ connected, name }, cycle, timezone] = await Promise.all([
+    connection(),
+    sharedCycle(),
+    herTimezone(),
+  ]);
+  const her = name === "her" ? "She" : name;
 
   if (!connected) {
     return (
-      <Card className="mx-auto max-w-md">
-        <CardHeader>
-          <CardTitle className="font-display text-2xl">
-            Not connected yet
-          </CardTitle>
-          <CardDescription>
-            Ask her for an invite code from the Owluna app, then enter it here.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Button asChild>
-            <Link href="/connect">Enter invite code</Link>
-          </Button>
-        </CardContent>
-      </Card>
+      <>
+        <PageHeader title={formatToday()} />
+        <Card className="max-w-lg">
+          <CardContent className="grid gap-4">
+            <p className="text-lg font-medium">Not connected yet</p>
+            <p className="text-muted-foreground">
+              Ask her for an invite code from the Owluna app, then enter it
+              here.
+            </p>
+            <Button asChild className="w-fit">
+              <Link href="/connect">Enter invite code</Link>
+            </Button>
+          </CardContent>
+        </Card>
+      </>
     );
   }
 
   // Her timezone is only shared with the cycle. Without it, a UTC window with a day of slack covers her "today".
   const utcToday = new Date().toISOString().slice(0, 10);
-  const [periods, settings, logs, care] = await Promise.all([
-    supabase.rpc("shared_periods"),
-    supabase.rpc("shared_cycle_settings").maybeSingle(),
+  const [logs, care, notes] = await Promise.all([
     supabase.rpc("shared_daily_logs", {
       from_date: addDays(utcToday, -60),
       to_date: addDays(utcToday, 1),
@@ -73,154 +70,227 @@ async function Overview() {
       .select("id, kind, message, status, created_at")
       .neq("status", "resolved")
       .order("created_at", { ascending: false }),
+    supabase
+      .from("love_notes")
+      .select("body, deliver_at, read_at")
+      .is("cancelled_at", null)
+      .order("deliver_at", { ascending: false })
+      .limit(1),
   ]);
 
   const latestPain = (logs.data ?? []).findLast((d) => d.pain !== null);
-  const openCare = care.data ?? [];
+  const openCare = (care.data ?? []).map((r) => ({
+    id: r.id,
+    label: `${her} asked: ${careLabel(r.kind, r.message)}`,
+    status: r.status,
+    when: formatAgo(r.created_at),
+  }));
+  const lastNote = notes.data?.[0];
+  const nothingShared = !cycle && !latestPain;
 
   return (
-    <div className="grid gap-6">
-      <h1 className="font-display text-3xl font-semibold">
-        How {name} is doing
-      </h1>
-      <div className="grid gap-6 sm:grid-cols-2">
-        <CycleCard
-          entries={(periods.data ?? []).map((p) => ({
-            startDate: p.start_date,
-            endDate: p.end_date,
-          }))}
-          settings={settings.data}
-        />
-        <InfoCard title="Latest pain">
-          {latestPain ? (
-            <>
-              <p className="font-display text-4xl font-semibold">
-                {latestPain.pain}
-                <span className="text-muted-foreground text-lg"> / 10</span>
-              </p>
-              <p>{painWord(latestPain.pain!)}</p>
-              <p className="text-muted-foreground text-sm">
-                {formatDateKey(latestPain.log_date, {
-                  weekday: "long",
-                  day: "numeric",
-                  month: "long",
-                })}
-              </p>
-            </>
-          ) : (
-            <NotShared />
-          )}
-        </InfoCard>
-      </div>
+    <>
+      <PageHeader
+        title={formatToday(timezone)}
+        description={`How ${name === "her" ? "she" : name} is doing`}
+      />
 
-      <InfoCard
-        title="Care requests"
-        description={openCare.length ? `${openCare.length} open` : undefined}
-      >
-        {care.error ? (
-          <p className="text-muted-foreground">
-            Couldn’t load requests. Refresh to try again.
-          </p>
-        ) : openCare.length ? (
-          <ul className="grid gap-3">
-            {openCare.map((r) => (
-              <li
-                key={r.id}
-                className="flex items-center justify-between gap-4"
-              >
-                <div>
-                  <p className="font-semibold">
-                    {careLabel(r.kind, r.message)}
-                  </p>
-                  <p className="text-muted-foreground text-sm">
-                    {formatTime(r.created_at)}
-                  </p>
-                </div>
-                <Badge variant={r.status === "open" ? "default" : "secondary"}>
-                  {r.status === "open" ? "New" : "On my way"}
-                </Badge>
-              </li>
-            ))}
-          </ul>
+      <div className="grid gap-6">
+        {openCare.length > 0 && <CareList requests={openCare} name={name} urgentOnly />}
+
+        {nothingShared ? (
+          <Card>
+            <CardContent className="flex items-start gap-4">
+              <Lock className="text-muted-foreground mt-0.5 size-[18px] shrink-0" strokeWidth={1.5} />
+              <div className="grid gap-1">
+                <p className="font-medium">Nothing shared yet</p>
+                <p className="text-muted-foreground">
+                  {her} hasn’t shared her cycle or pain. She can turn sharing on
+                  in her app under Settings, then Sharing.
+                </p>
+              </div>
+            </CardContent>
+          </Card>
         ) : (
-          <p className="text-muted-foreground">Nothing open right now.</p>
+          <div className="grid gap-6 lg:grid-cols-3">
+            <Card className="lg:col-span-2">
+              <CardContent>
+                {cycle?.day ? (
+                  <CycleSection cycle={cycle} />
+                ) : (
+                  <NotShared what="Her cycle" her={her} />
+                )}
+              </CardContent>
+            </Card>
+
+            <div className="grid content-start gap-6">
+              <Card>
+                <CardContent className="grid gap-1">
+                  <p className="text-muted-foreground text-[13px]">Latest pain</p>
+                  {latestPain?.pain != null ? (
+                    <>
+                      <p className="flex items-baseline gap-1.5">
+                        <NumberTicker
+                          value={latestPain.pain}
+                          className="text-[40px] leading-none font-medium"
+                        />
+                        <span className="text-muted-foreground">/ 10</span>
+                      </p>
+                      <p className="mt-1">{painWord(latestPain.pain)}</p>
+                      <p className="text-muted-foreground text-[13px]">
+                        {formatDateKey(latestPain.log_date, {
+                          weekday: "long",
+                          day: "numeric",
+                          month: "long",
+                        })}
+                      </p>
+                      <Link
+                        href="/history"
+                        className="text-link mt-3 inline-flex w-fit items-center gap-1 text-sm font-medium hover:underline"
+                      >
+                        See the last 90 days
+                        <ArrowRight className="size-4" strokeWidth={1.5} />
+                      </Link>
+                    </>
+                  ) : (
+                    <NotShared what="Her pain" her={her} compact />
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardContent className="grid gap-1">
+                  <p className="text-muted-foreground text-[13px]">Your last note</p>
+                  {lastNote ? (
+                    <>
+                      <p className="line-clamp-2">{lastNote.body}</p>
+                      <p className="text-muted-foreground text-[13px]">
+                        {noteStatus({ ...lastNote, cancelled_at: null }).text}
+                      </p>
+                    </>
+                  ) : (
+                    <p className="text-muted-foreground">None yet</p>
+                  )}
+                  <Button asChild variant="outline" className="mt-3 w-fit">
+                    <Link href="/notes">Write a note</Link>
+                  </Button>
+                </CardContent>
+              </Card>
+            </div>
+          </div>
         )}
-      </InfoCard>
+      </div>
+    </>
+  );
+}
+
+type Cycle = NonNullable<Awaited<ReturnType<typeof sharedCycle>>>;
+
+function CycleSection({ cycle }: { cycle: Cycle }) {
+  const { day, length, latest, today, prediction, periodLength } = cycle;
+  const periodDays = latest.endDate
+    ? daysBetween(latest.startDate, latest.endDate) + 1
+    : Math.min(day!, periodLength);
+  const estimate: [number, number] | null = prediction
+    ? [
+        daysBetween(latest.startDate, prediction.earliest) / length,
+        (daysBetween(latest.startDate, prediction.latest) + 1) / length,
+      ]
+    : null;
+  const until = prediction ? daysBetween(today, prediction.earliest) : null;
+  const late = prediction !== null && today > prediction.latest;
+
+  return (
+    <div className="flex flex-col items-center gap-8 sm:flex-row sm:gap-12">
+      <CycleRing
+        day={day!}
+        length={length}
+        periodDays={periodDays}
+        estimate={estimate}
+      />
+      <dl className="grid w-full gap-6 sm:w-auto">
+        <div className="grid gap-1">
+          <dt className="text-muted-foreground text-[13px]">Next period</dt>
+          <dd className="text-[28px] leading-tight font-medium tabular-nums">
+            {late
+              ? "Late or not logged"
+              : until !== null && until > 0
+                ? `In ${until} ${until === 1 ? "day" : "days"}`
+                : "Any day now"}
+          </dd>
+          {prediction && (
+            <dd className="text-muted-foreground">
+              Estimate {formatDateRange(prediction.earliest, prediction.latest)}
+              {" · "}
+              {prediction.confidence} confidence
+            </dd>
+          )}
+        </div>
+        <div className="grid gap-1">
+          <dt className="text-muted-foreground text-[13px]">Last period</dt>
+          <dd>
+            {latest.endDate
+              ? `${formatDateRange(latest.startDate, latest.endDate)} · ${periodDays} days`
+              : `Started ${formatDateKey(latest.startDate, { day: "numeric", month: "short" })} · still going`}
+          </dd>
+        </div>
+        <Legend />
+      </dl>
     </div>
   );
 }
 
-function CycleCard({
-  entries,
-  settings,
-}: {
-  entries: PeriodEntry[];
-  settings: {
-    timezone: string;
-    cycle_length: number;
-    period_length: number;
-  } | null;
-}) {
-  if (!settings || !entries.length) {
-    return (
-      <InfoCard title="Cycle">
-        <NotShared />
-      </InfoCard>
-    );
-  }
-  const today = toLocalDateKey(new Date(), settings.timezone);
-  const day = currentCycleDay(entries, today);
-  const prediction = predictNextPeriod(entries, {
-    cycleLength: settings.cycle_length,
-    periodLength: settings.period_length,
-  });
-  const late = prediction !== null && today > prediction.latest;
-
+function Legend() {
   return (
-    <InfoCard title="Cycle">
-      {day !== null && (
-        <p className="font-display text-4xl font-semibold">
-          <span className="text-muted-foreground text-lg">Day </span>
-          {day}
-        </p>
-      )}
-      {prediction && (
-        <>
-          <p>
-            Estimate: {formatDateRange(prediction.earliest, prediction.latest)}
-          </p>
-          <p className="text-muted-foreground text-sm">
-            Confidence: {prediction.confidence}
-          </p>
-          {late && (
-            <p className="text-predicted text-sm">Late or not logged yet.</p>
-          )}
-        </>
-      )}
-    </InfoCard>
+    <div className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
+      <span className="inline-flex items-center gap-1.5">
+        <span className="bg-coral size-2 rounded-full" /> Period
+      </span>
+      <span className="inline-flex items-center gap-1.5">
+        <span className="bg-blush size-2 rounded-full" /> Cycle so far
+      </span>
+      <span className="inline-flex items-center gap-1.5">
+        <span className="bg-predicted size-2 rounded-full" /> Estimate
+      </span>
+    </div>
   );
 }
 
-function InfoCard({
-  title,
-  description,
-  children,
+function NotShared({
+  what,
+  her,
+  compact = false,
 }: {
-  title: string;
-  description?: string;
-  children: ReactNode;
+  what: string;
+  her: string;
+  compact?: boolean;
 }) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{title}</CardTitle>
-        {description && <CardDescription>{description}</CardDescription>}
-      </CardHeader>
-      <CardContent className="grid gap-1">{children}</CardContent>
-    </Card>
+    <div className={compact ? "grid gap-1 pt-1" : "flex items-start gap-4"}>
+      {!compact && (
+        <Lock className="text-muted-foreground mt-0.5 size-[18px] shrink-0" strokeWidth={1.5} />
+      )}
+      <p className="text-muted-foreground">
+        {what} isn’t shared. {her} can turn it on in her app’s Sharing settings.
+      </p>
+    </div>
   );
 }
 
-function NotShared() {
-  return <p className="text-muted-foreground">Not shared</p>;
+function OverviewSkeleton() {
+  return (
+    <>
+      <div className="mb-8 grid gap-2">
+        <Skeleton className="h-8 w-64" />
+        <Skeleton className="h-4 w-40" />
+      </div>
+      <div className="grid gap-6 lg:grid-cols-3">
+        <Skeleton className="h-[328px] rounded-xl lg:col-span-2" />
+        <div className="grid gap-6">
+          <Skeleton className="h-[188px] rounded-xl" />
+          <Skeleton className="h-[164px] rounded-xl" />
+        </div>
+      </div>
+    </>
+  );
 }
