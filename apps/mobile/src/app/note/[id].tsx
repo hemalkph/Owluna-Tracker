@@ -1,6 +1,5 @@
-import { Medallion, Panel } from '@/components/surface';
-import { Reveal } from '@/components/motion';
-import { Mail } from 'lucide-react-native';
+import { Envelope } from '@/components/envelope';
+import { Panel } from '@/components/surface';
 import { spacing } from '@owluna/shared';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect } from 'react';
@@ -37,18 +36,23 @@ export default function NoteView() {
   const who = partner.data?.status === 'active' ? partner.data.name : null;
   return (
     <ScrollView style={{ backgroundColor: c.background }} contentContainerStyle={styles.screen}>
-      <Reveal style={{ alignItems: 'center', gap: 8, paddingVertical: 16 }}>
-        <Medallion icon={Mail} size={88} />
-        <Text role="heading" style={[type.title, { color: c.text }]}>
-          From {who ?? 'your partner'}
-        </Text>
-        <Text style={[type.footnote, { color: c.muted }]}>{formatNoteTime(note.deliverAt, profile.timezone)}</Text>
-      </Reveal>
-      <Panel>
-        <Text selectable style={[type.body, { color: c.text, fontSize: 18, lineHeight: 30 }]}>
-          {note.body}
-        </Text>
-      </Panel>
+      <Envelope
+        fresh={!note.readAt}
+        header={
+          <>
+            <Text role="heading" style={[type.title, { color: c.text }]}>
+              From {who ?? 'your partner'}
+            </Text>
+            <Text style={[type.footnote, { color: c.muted }]}>{formatNoteTime(note.deliverAt, profile.timezone)}</Text>
+          </>
+        }
+      >
+        <Panel>
+          <Text selectable style={[type.body, { color: c.text, fontSize: 18, lineHeight: 30 }]}>
+            {note.body}
+          </Text>
+        </Panel>
+      </Envelope>
     </ScrollView>
   );
 }
