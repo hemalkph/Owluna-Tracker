@@ -1,6 +1,7 @@
 import { careLabel } from "@owluna/shared";
 import { Suspense } from "react";
 
+import { EnableAlerts } from "@/components/enable-alerts";
 import { Loading } from "@/components/loading";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -43,6 +44,7 @@ async function Requests() {
   return (
     <div className="grid gap-6">
       <h1 className="font-display text-3xl font-semibold">Care requests</h1>
+      <EnableAlerts />
       <Card>
         <CardHeader>
           <CardTitle>From her</CardTitle>
