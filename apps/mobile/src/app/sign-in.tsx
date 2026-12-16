@@ -65,19 +65,22 @@ export default function SignIn() {
         <View style={styles.form}>
           <View style={styles.field}>
             <Text style={[type.callout, { color: c.text }]}>Email</Text>
-            <TextInput
-              accessibilityLabel="Email"
-              value={email}
-              onChangeText={setEmail}
-              autoCapitalize="none"
-              autoComplete="email"
-              autoCorrect={false}
-              inputMode="email"
-              textContentType="emailAddress"
-              returnKeyType="next"
-              onSubmitEditing={() => passwordField.current?.focus()}
-              style={[input, c.depth.inset]}
-            />
+            {/* Android draws no shadow on a TextInput itself, so the inset sits on a wrapper. */}
+            <View style={[styles.password, c.depth.inset]}>
+              <TextInput
+                accessibilityLabel="Email"
+                value={email}
+                onChangeText={setEmail}
+                autoCapitalize="none"
+                autoComplete="email"
+                autoCorrect={false}
+                inputMode="email"
+                textContentType="emailAddress"
+                returnKeyType="next"
+                onSubmitEditing={() => passwordField.current?.focus()}
+                style={[input, { flex: 1 }]}
+              />
+            </View>
           </View>
 
           <View style={styles.field}>
