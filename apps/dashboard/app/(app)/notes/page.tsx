@@ -1,20 +1,16 @@
 import { Suspense } from "react";
 
-import { Loading } from "@/components/loading";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { formatTime } from "@/lib/format";
-import { getConnection } from "@/lib/partner";
+import { PageHeader } from "@/components/page-header";
+import { Skeleton } from "@/components/ui/skeleton";
+import { noteStatus } from "@/lib/format";
+import { connection } from "@/lib/her";
 import { createClient } from "@/lib/supabase/server";
 
-type Client = Awaited<ReturnType<typeof createClient>>;
-
-import { CancelButton } from "./cancel-button";
-import { NoteForm } from "./note-form";
+import { NotesBoard, type NoteItem } from "./notes-board";
 
 export default function NotesPage() {
   return (
-    <Suspense fallback={<Loading />}>
+    <Suspense fallback={<NotesSkeleton />}>
       <Notes />
     </Suspense>
   );
@@ -23,96 +19,51 @@ export default function NotesPage() {
 async function Notes() {
   const supabase = await createClient();
   const [{ connected, name }, notes] = await Promise.all([
-    getConnection(supabase),
-    loadNotes(supabase),
+    connection(),
+    supabase
+      .from("love_notes")
+      .select("id, body, deliver_at, read_at, cancelled_at")
+      .order("deliver_at", { ascending: false })
+      .limit(100),
   ]);
-  return (
-    <div className="grid gap-6">
-      <h1 className="font-display text-3xl font-semibold">Notes</h1>
-      <Card>
-        <CardHeader>
-          <CardTitle>Write a note</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {connected ? (
-            <NoteForm name={name} />
-          ) : (
-            <p className="text-muted-foreground">
-              Connect with her first to send notes.
-            </p>
-          )}
-        </CardContent>
-      </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Sent and scheduled</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {notes.error ? (
-            <p className="text-muted-foreground">
-              Couldn’t load notes. Refresh to try again.
-            </p>
-          ) : notes.data.length ? (
-            <ul className="divide-y">
-              {notes.data.map((n) => {
-                const scheduled = n.scheduled;
-                const status = n.cancelled_at
-                  ? "Cancelled"
-                  : scheduled
-                    ? `Scheduled for ${formatTime(n.deliver_at)}`
-                    : n.read_at
-                      ? `Read ${formatTime(n.read_at)}`
-                      : `Delivered ${formatTime(n.deliver_at)}`;
-                return (
-                  <li
-                    key={n.id}
-                    className="flex items-start justify-between gap-4 py-4"
-                  >
-                    <div className="grid gap-2">
-                      <p
-                        className={
-                          n.cancelled_at
-                            ? "text-muted-foreground line-through"
-                            : undefined
-                        }
-                      >
-                        {n.body}
-                      </p>
-                      <Badge
-                        variant={n.read_at ? "default" : "secondary"}
-                        className="w-fit"
-                      >
-                        {status}
-                      </Badge>
-                    </div>
-                    {scheduled && connected && <CancelButton id={n.id} />}
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <p className="text-muted-foreground">No notes yet.</p>
-          )}
-        </CardContent>
-      </Card>
-    </div>
+  const items: NoteItem[] = (notes.data ?? []).map((n) => {
+    const { group, text } = noteStatus(n);
+    return { id: n.id, body: n.body, group, status: text, read: !!n.read_at };
+  });
+
+  return (
+    <>
+      <PageHeader
+        title="Notes"
+        description="Only she can read them, in her app"
+      />
+      {connected ? (
+        <NotesBoard
+          name={name}
+          notes={items}
+          loadError={notes.error !== null}
+        />
+      ) : (
+        <p className="text-muted-foreground">
+          Connect with her first to send notes.
+        </p>
+      )}
+    </>
   );
 }
 
-/** His notes, newest first, each marked whether it is still waiting to be delivered. */
-async function loadNotes(supabase: Client) {
-  const { data, error } = await supabase
-    .from("love_notes")
-    .select("id, body, deliver_at, read_at, cancelled_at")
-    .order("deliver_at", { ascending: false })
-    .limit(100);
-  const now = Date.now();
-  return {
-    error,
-    data: (data ?? []).map((n) => ({
-      ...n,
-      scheduled: !n.cancelled_at && new Date(n.deliver_at).getTime() > now,
-    })),
-  };
+function NotesSkeleton() {
+  return (
+    <>
+      <div className="mb-8 grid gap-2">
+        <Skeleton className="h-8 w-32" />
+        <Skeleton className="h-4 w-56" />
+      </div>
+      <div className="grid gap-6 lg:grid-cols-[5fr_7fr]">
+        <Skeleton className="h-[360px] rounded-xl" />
+        <Skeleton className="h-[360px] rounded-xl" />
+      </div>
+    </>
+  );
 }

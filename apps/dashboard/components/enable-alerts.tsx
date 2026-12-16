@@ -1,5 +1,6 @@
 "use client";
 
+import { Bell, BellOff } from "lucide-react";
 import { useEffect, useState, useTransition } from "react";
 
 import { removePushSubscription, savePushSubscription } from "@/app/actions";
@@ -88,46 +89,41 @@ export function EnableAlerts() {
       setStatus("off");
     });
 
-  if (status === "checking") return null;
+  if (status === "checking") return <div className="h-12" />;
 
   return (
-    <div className="grid gap-2" aria-live="polite">
-      {status === "unsupported" && (
-        <p className="text-muted-foreground text-sm">
-          This browser can’t show Owluna alerts.
-        </p>
+    <div
+      className="bg-card flex min-h-12 max-w-3xl flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border px-4 py-2.5"
+      aria-live="polite"
+    >
+      {status === "on" ? (
+        <Bell className="text-muted-foreground size-[18px]" strokeWidth={1.5} />
+      ) : (
+        <BellOff
+          className="text-muted-foreground size-[18px]"
+          strokeWidth={1.5}
+        />
       )}
-      {status === "blocked" && (
-        <p className="text-muted-foreground text-sm">
-          Notifications are blocked for this site. Allow them in your browser’s
-          site settings to get alerts.
-        </p>
-      )}
+      <p className="text-muted-foreground flex-1 text-sm">
+        {status === "unsupported" && "This browser can’t show Owluna alerts."}
+        {status === "blocked" &&
+          "Notifications are blocked for this site. Allow them in your browser’s site settings to get alerts."}
+        {status === "off" &&
+          "Get a notification on this device when she asks for you."}
+        {status === "on" && "Alerts are on for this device."}
+      </p>
       {status === "off" && (
-        <div className="flex flex-wrap items-center gap-3">
-          <Button onClick={turnOn} disabled={pending}>
-            {pending ? "Turning on…" : "Turn on alerts"}
-          </Button>
-          <p className="text-muted-foreground text-sm">
-            Get a notification on this device when she sends a care request.
-          </p>
-        </div>
+        <Button size="sm" onClick={turnOn} disabled={pending}>
+          {pending ? "Turning on…" : "Turn on alerts"}
+        </Button>
       )}
       {status === "on" && (
-        <div className="flex flex-wrap items-center gap-3">
-          <p className="text-sm">Alerts are on for this device.</p>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={turnOff}
-            disabled={pending}
-          >
-            {pending ? "Turning off…" : "Turn off"}
-          </Button>
-        </div>
+        <Button variant="ghost" size="sm" onClick={turnOff} disabled={pending}>
+          {pending ? "Turning off…" : "Turn off"}
+        </Button>
       )}
       {error && (
-        <p role="alert" className="text-destructive text-sm">
+        <p role="alert" className="text-destructive w-full text-sm">
           {error}
         </p>
       )}

@@ -62,8 +62,7 @@ export const radius = { input: 12, card: 20, sheet: 28, pill: 999 } as const;
 
 export const spacing = { 1: 4, 2: 8, 3: 12, 4: 16, 5: 20, 6: 24, 8: 32, 10: 40, 12: 48 } as const;
 
-// Mobile uses a cooler canvas and a deeper pink for small white action labels.
-// Keep the partner dashboard's palette independent.
+// Her app's cool canvas and pink. The partner dashboard wears it too, so both halves feel like one product.
 type MobilePalette = Palette & {
   coral: string;
   blush: string;

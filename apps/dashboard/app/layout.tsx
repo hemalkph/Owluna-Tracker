@@ -1,19 +1,21 @@
-import { APP_NAME, colors, type Palette } from "@owluna/shared";
+import { APP_NAME, mobileColors } from "@owluna/shared";
 import type { Metadata } from "next";
-import { Lora, Nunito_Sans } from "next/font/google";
+import { Nunito_Sans } from "next/font/google";
+
+import { Providers } from "@/components/providers";
+
 import "./globals.css";
 
-const lora = Lora({ variable: "--font-lora", subsets: ["latin"] });
 const nunitoSans = Nunito_Sans({
   variable: "--font-nunito-sans",
   subsets: ["latin"],
 });
 
-const cssVars = (p: Palette) =>
+const cssVars = (p: Record<string, string>) =>
   Object.entries(p)
     .map(([name, value]) => `--ow-${name}:${value};`)
     .join("");
-const themeCss = `:root{${cssVars(colors.light)}}@media (prefers-color-scheme: dark){:root{${cssVars(colors.dark)}}}`;
+const themeCss = `:root{${cssVars(mobileColors.light)}}@media (prefers-color-scheme: dark){:root{${cssVars(mobileColors.dark)}}}`;
 
 export const metadata: Metadata = {
   title: APP_NAME,
@@ -24,15 +26,14 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html
-      lang="en"
-      className={`${lora.variable} ${nunitoSans.variable} h-full antialiased`}
-    >
+    <html lang="en" className={`${nunitoSans.variable} h-full antialiased`}>
       <head>
         {/* Our own constant token values, not user input. */}
         <style dangerouslySetInnerHTML={{ __html: themeCss }} />
       </head>
-      <body className="flex min-h-full flex-col">{children}</body>
+      <body className="flex min-h-full flex-col">
+        <Providers>{children}</Providers>
+      </body>
     </html>
   );
 }
