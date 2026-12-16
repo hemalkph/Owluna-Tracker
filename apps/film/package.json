@@ -1,0 +1,11 @@
+{
+  "name": "@owluna/film",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "render": "node src/render.mjs"
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "^1.2.1"
+  }
+}
