@@ -61,7 +61,7 @@ export function useOpenNotesOnTap(enabled: boolean) {
     if (!enabled) return;
     const sub = Notifications.addNotificationReceivedListener((notification) => {
       const screen = notification.request.content.data?.screen;
-      if (screen !== 'home') {
+      if (screen !== 'home' && screen !== 'journal') {
         void client.invalidateQueries({ queryKey: [screen === 'care' ? 'care_requests' : 'notes'] });
       }
     });
@@ -70,10 +70,15 @@ export function useOpenNotesOnTap(enabled: boolean) {
   useEffect(() => {
     if (!enabled || response?.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
     const screen = response.notification.request.content.data?.screen;
-    if (screen !== 'home') {
+    if (screen !== 'home' && screen !== 'journal') {
       void client.invalidateQueries({ queryKey: [screen === 'care' ? 'care_requests' : 'notes'] });
     }
-    router.navigate(screen === 'home' ? '/' : screen === 'care' ? '/care' : '/notes');
+    const entry = response.notification.request.content.data?.entry;
+    if (screen === 'journal' && typeof entry === 'string') {
+      router.navigate({ pathname: '/journal', params: { followUp: entry } });
+    } else {
+      router.navigate(screen === 'home' ? '/' : screen === 'care' ? '/care' : '/notes');
+    }
     Notifications.clearLastNotificationResponse();
   }, [enabled, response, client]);
 }
@@ -91,15 +96,7 @@ export async function setReminder(hour: number | null) {
     await Notifications.cancelScheduledNotificationAsync(reminderId);
     return;
   }
-  await Notifications.setNotificationChannelAsync('daily', {
-    name: 'Gentle reminders',
-    importance: AndroidImportance.LOW,
-    sound: null,
-    enableVibrate: false,
-  });
-  let permission = await Notifications.getPermissionsAsync();
-  if (!permission.granted && permission.canAskAgain) permission = await Notifications.requestPermissionsAsync();
-  if (!permission.granted) throw new Error('Permission denied');
+  await prepareQuietChannel();
   await Notifications.scheduleNotificationAsync({
     identifier: reminderId,
     content: {
@@ -109,5 +106,42 @@ export async function setReminder(hour: number | null) {
       data: { screen: 'home', quiet: true, hour },
     },
     trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour, minute: 0, channelId: 'daily' },
+  });
+}
+
+async function prepareQuietChannel() {
+  await Notifications.setNotificationChannelAsync('daily', {
+    name: 'Gentle reminders',
+    importance: AndroidImportance.LOW,
+    sound: null,
+    enableVibrate: false,
+  });
+  let permission = await Notifications.getPermissionsAsync();
+  if (!permission.granted && permission.canAskAgain) permission = await Notifications.requestPermissionsAsync();
+  if (!permission.granted) throw new Error('Permission denied');
+}
+
+const followUpId = 'owluna-quiet-moment';
+export async function scheduledFollowUp() {
+  const requests = await Notifications.getAllScheduledNotificationsAsync();
+  const data = requests.find((r) => r.identifier === followUpId)?.content.data;
+  return typeof data?.entry === 'string' && typeof data.due === 'number' ? { id: data.entry, due: data.due } : null;
+}
+
+export async function cancelFollowUp() {
+  await Notifications.cancelScheduledNotificationAsync(followUpId);
+}
+
+export async function scheduleFollowUp(id: string, due: number) {
+  await prepareQuietChannel();
+  await Notifications.scheduleNotificationAsync({
+    identifier: followUpId,
+    content: {
+      title: 'Owluna',
+      body: 'Have a moment for yourself?',
+      sound: false,
+      data: { screen: 'journal', quiet: true, entry: id, due },
+    },
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(due), channelId: 'daily' },
   });
 }

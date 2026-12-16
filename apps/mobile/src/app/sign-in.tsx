@@ -1,13 +1,13 @@
 import { SoftPress } from '@/components/motion';
 import { APP_NAME, radius, spacing } from '@owluna/shared';
 import { isAuthRetryableFetchError } from '@supabase/supabase-js';
-import { Eye, EyeOff, MoonStar } from 'lucide-react-native';
+import { Eye, EyeOff } from 'lucide-react-native';
 import { useRef, useState, type ComponentRef } from 'react';
 import { ScrollView, KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { Button } from '@/components/button';
-import { CycleTrack } from '@/components/cycle-dial';
+import { Luna } from '@/components/luna';
 import { googleAvailable, signInWithGoogle } from '@/lib/google';
 import { type, useColors } from '@/lib/theme';
 import { useSession } from '@/lib/session';
@@ -64,9 +64,7 @@ export default function SignIn() {
     >
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.screen}>
         <View style={styles.header}>
-          <CycleTrack size={112} period={0.2} progress={0.8}>
-            <MoonStar color={c.accentStrong} size={44} strokeWidth={1.6} />
-          </CycleTrack>
+          <Luna pose="standing" size={148} />
           <Text role="heading" style={[type.display, { color: c.text, marginTop: 10 }]}>
             {APP_NAME}
           </Text>

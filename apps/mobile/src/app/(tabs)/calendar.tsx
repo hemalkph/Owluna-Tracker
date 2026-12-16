@@ -79,7 +79,7 @@ export default function Calendar() {
       style={{ backgroundColor: c.background }}
       contentContainerStyle={[styles.screen, { paddingTop: insets.top + spacing[4] }]}
     >
-      <Heading title="Calendar" icon={CalendarHeart} subtitle="Choose a day to open your log" />
+      <Heading title="Calendar" pose="neutral" icon={CalendarHeart} subtitle="Choose a day to open your log" />
       <View style={styles.header}>
         {arrow('Previous month', <ChevronLeft color={c.text} />, -1)}
         <Text role="heading" accessibilityLiveRegion="polite" style={[type.title, { color: c.text }]}>

@@ -1,4 +1,5 @@
 import { Medallion, Panel } from '@/components/surface';
+import { Luna } from '@/components/luna';
 import { CalendarHeart, Droplet, Plus, ChevronRight } from 'lucide-react-native';
 import { SoftPress } from '@/components/motion';
 import {
@@ -134,7 +135,7 @@ function PeriodForm({ period, onDone }: { period: Period | null; onDone: () => v
       style={{ backgroundColor: c.background }}
     >
       <View style={{ alignItems: 'center', gap: 12 }}>
-        <Medallion icon={Droplet} size={72} />
+        <Luna pose={endDate ? 'relieved' : 'period'} size={104} fallback={<Medallion icon={Droplet} size={72} />} />
         <Text role="heading" style={[type.title, { color: c.text }]}>
           {period ? 'Edit period' : 'Add period'}
         </Text>

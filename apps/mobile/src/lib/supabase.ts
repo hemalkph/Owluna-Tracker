@@ -43,17 +43,25 @@ async function slotKey(name: string) {
 // The session is AES-GCM encrypted in AsyncStorage and only its key goes to the Android
 // Keystore, because a session is larger than SecureStore is meant to hold.
 export const encryptedStorage = {
-  async getItem(name: string) {
+  async getItem(name: string, strict = false) {
     const [sealed, hex] = await Promise.all([AsyncStorage.getItem(name), SecureStore.getItemAsync(keyName(name))]);
-    if (!sealed || !hex) return null;
+    if (!sealed) return null;
+    if (!hex) {
+      if (strict) throw new Error('Device key unavailable');
+      return null;
+    }
     try {
-      const bytes = await aesDecryptAsync(AESSealedData.fromCombined(sealed), await AESEncryptionKey.import(hex, 'hex'));
+      const bytes = await aesDecryptAsync(
+        AESSealedData.fromCombined(sealed),
+        await AESEncryptionKey.import(hex, 'hex'),
+      );
       let json = '';
       for (let i = 0; i < bytes.length; i += 8192) {
         json += String.fromCharCode(...bytes.subarray(i, i + 8192));
       }
       return json;
-    } catch {
+    } catch (error) {
+      if (strict) throw error;
       return null; // key and data no longer match, e.g. after a reinstall: treat as signed out
     }
   },

@@ -1,6 +1,6 @@
 import { Button } from '@/components/button';
 import { Envelope } from '@/components/envelope';
-import { Sticker } from '@/components/sticker';
+import { Luna } from '@/components/luna';
 import { toggle, usePersonal } from '@/lib/personal';
 import { Panel } from '@/components/surface';
 import { Reveal } from '@/components/motion';
@@ -46,7 +46,7 @@ export default function NoteView() {
   return (
     <ScrollView style={{ backgroundColor: c.background }} contentContainerStyle={styles.screen}>
       <Reveal style={{ alignItems: 'center', gap: 8, paddingVertical: 16 }}>
-        {fresh ? <Sticker name="roses" size={170} /> : <Envelope open />}
+        <Luna pose={favorite ? 'hearts' : fresh ? 'kissing' : 'loving'} size={156} fallback={<Envelope open />} />
         <Text
           role="heading"
           style={[

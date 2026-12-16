@@ -30,9 +30,10 @@ async function run<T>(query: PromiseLike<{ data: T; error: unknown }>) {
   return data;
 }
 
-export function usePeriods() {
+export function usePeriods(enabled = true) {
   return useQuery({
     queryKey: ['periods'],
+    enabled,
     queryFn: async (): Promise<Period[]> => {
       const rows = await run(
         supabase.from('period_entries').select('id, start_date, end_date').order('start_date', { ascending: false }),

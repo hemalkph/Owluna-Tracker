@@ -5,7 +5,9 @@ import { reminderHour, setReminder } from '@/lib/push';
 import { ThemePicker } from '@/components/theme-picker';
 import { radius, spacing } from '@owluna/shared';
 import { usePersonal } from '@/lib/personal';
+import { router } from 'expo-router';
 import {
+  Bell,
   Check,
   ChevronRight,
   CircleUserRound,
@@ -121,7 +123,7 @@ export default function Settings() {
       style={{ backgroundColor: c.background }}
       contentContainerStyle={[styles.screen, { paddingTop: insets.top + spacing[4] }]}
     >
-      <Heading title="Settings" icon={SlidersHorizontal} />
+      <Heading title="Settings" pose="winking" icon={SlidersHorizontal} />
 
       <ProfileSection />
 
@@ -167,7 +169,8 @@ export default function Settings() {
 }
 
 const choices = [
-  ['companion', 'Owl companion', 'Show your little owl on Home.'],
+  ['insights', 'Local insights', 'Use private check-ins for patterns, comfort suggestions and a quieter Home prompt.'],
+  ['companion', 'Owl companion', 'Show Luna throughout the app.'],
   ['motion', 'Gentle animations', 'Always respects Reduce Motion on your phone.'],
   ['vibration', 'Touch feedback', 'A light tap after saving.'],
   ['tap', 'Tap to log pain', 'Use number buttons instead of the Glide slider.'],
@@ -190,6 +193,38 @@ function PersonalSettings() {
           />
         </Row>
       ))}
+      {prefs.insights && (
+        <>
+          <Text style={[type.callout, { color: c.text }]}>Offer Comfort mode at this score or higher</Text>
+          <View
+            role="radiogroup"
+            accessibilityLabel="Comfort prompt threshold"
+            style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}
+          >
+            {[5, 6, 7, 8, 9, 10].map((n) => (
+              <SoftPress
+                key={n}
+                role="radio"
+                aria-checked={prefs.comfortAt === n}
+                onPress={() => change({ comfortAt: n })}
+                style={[
+                  prefs.comfortAt === n ? c.depth.action : c.depth.control,
+                  {
+                    minHeight: 44,
+                    minWidth: 44,
+                    flexGrow: 1,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    borderRadius: 16,
+                  },
+                ]}
+              >
+                <Text style={[type.headline, { color: prefs.comfortAt === n ? c.onPrimary : c.text }]}>{n}</Text>
+              </SoftPress>
+            ))}
+          </View>
+        </>
+      )}
       <ComfortSwitch />
       <Text style={[type.callout, { color: c.muted }]}>
         Simplify Home and pause motion and touch feedback for this session.
@@ -379,6 +414,21 @@ function ProfileSection() {
       )}
 
       <Button label="Save changes" disabled={!dirty} busy={update.isPending} onPress={save} />
+
+      <SoftPress
+        role="button"
+        accessibilityLabel="Notifications"
+        accessibilityHint="Share a single notification summary with your partner"
+        onPress={() => router.push('/notifications')}
+        style={({ pressed }) => [styles.tzButton, pressed ? c.depth.inset : c.depth.control]}
+      >
+        <Bell size={18} color={c.accentStrong} />
+        <View style={styles.rowText}>
+          <Text style={[type.headline, { color: c.text }]}>Notifications</Text>
+          <Text style={[type.footnote, { color: c.muted }]}>Share one update at a time</Text>
+        </View>
+        <ChevronRight size={18} color={c.muted} />
+      </SoftPress>
 
       <TimezoneModal
         visible={pickerOpen}

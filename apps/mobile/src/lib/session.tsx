@@ -2,7 +2,7 @@ import type { Session } from '@supabase/supabase-js';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
-import { setReminder } from './push';
+import { setReminder, cancelFollowUp } from './push';
 import { forgetGoogleAccount } from './google';
 import { clearOfflineQueue } from './offline-queue';
 import { supabase } from './supabase';
@@ -29,6 +29,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const { data } = supabase.auth.onAuthStateChange((event, next) => {
       if (event === 'SIGNED_OUT') {
         queryClient.clear(); // never leave her data cached for the next account
+        cancelFollowUp().catch(() => {});
         setReminder(null).catch(() => {});
         clearOfflineQueue().catch(() => {});
       }
@@ -59,11 +60,11 @@ export function useSession() {
 }
 
 /** Her own profile row, or null when the account has none. */
-export function useProfile() {
+export function useProfile(enabled = true) {
   const userId = useSession().session?.user.id;
   return useQuery({
     queryKey: ['profile', userId],
-    enabled: !!userId,
+    enabled: enabled && !!userId,
     queryFn: async () => {
       const { data, error } = await supabase.from('profiles').select('*').eq('id', userId!).maybeSingle();
       if (error) throw error;

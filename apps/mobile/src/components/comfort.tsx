@@ -1,3 +1,4 @@
+import { SuggestedActivity } from './journal-home';
 import { router } from 'expo-router';
 import { Check, Heart, MoonStar } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
@@ -23,7 +24,7 @@ export function ComfortSwitch() {
         {
           borderRadius: 24,
           minHeight: 46,
-          paddingHorizontal: 15,
+          paddingHorizontal: 8,
           alignItems: 'center',
           justifyContent: 'center',
           flexDirection: 'row',
@@ -32,7 +33,9 @@ export function ComfortSwitch() {
       ]}
     >
       <MoonStar color={c.accentStrong} size={18} />
-      <Text style={[type.callout, { color: c.text }]}>{comfort ? 'Leave comfort mode' : 'Comfort mode'}</Text>
+      <Text style={[type.callout, { color: c.text, flexShrink: 1, textAlign: 'center' }]}>
+        {comfort ? 'Leave comfort mode' : 'Comfort mode'}
+      </Text>
     </SoftPress>
   );
 }
@@ -99,6 +102,20 @@ export function Activities({ edit = false }: { edit?: boolean }) {
           );
         })}
       </View>
+      {!edit && (
+        <Text style={[type.footnote, { color: c.muted }]}>
+          To compare before and after, start a private check-in first.
+        </Text>
+      )}
+      {!edit && (
+        <SoftPress
+          role="button"
+          onPress={() => router.push({ pathname: '/journal', params: { start: '1' } })}
+          style={{ minHeight: 44, justifyContent: 'center' }}
+        >
+          <Text style={[type.callout, { color: c.accentStrong }]}>Track an activity →</Text>
+        </SoftPress>
+      )}
     </View>
   );
 }
@@ -119,6 +136,7 @@ export function ComfortContent() {
           </Panel>
         </SoftPress>
       )}
+      <SuggestedActivity />
       {prefs.comforts.length > 0 && <Activities />}
     </View>
   );

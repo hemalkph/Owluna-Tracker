@@ -1,4 +1,5 @@
 import { Medallion } from '@/components/surface';
+import { Luna } from '@/components/luna';
 import { Reveal, SoftPress } from '@/components/motion';
 import { radius, spacing, toLocalDateKey, type DateKey } from '@owluna/shared';
 import { useQueryClient } from '@tanstack/react-query';
@@ -117,8 +118,12 @@ export default function Onboarding() {
 
       <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <Reveal key={current.key} style={styles.body}>
-          <View style={{ alignItems: 'center', gap: 18 }}>
-            <Medallion size={98} icon={[MoonStar, CalendarDays, Droplet, CalendarHeart][step]} />
+          <View style={{ alignItems: 'center', gap: 8 }}>
+            <Luna
+              pose={(['winking', 'neutral', 'loving', 'happy'] as const)[step]}
+              size={116}
+              fallback={<Medallion size={98} icon={[MoonStar, CalendarDays, Droplet, CalendarHeart][step]} />}
+            />
             <Text style={[type.footnote, { color: c.accentStrong }]}>
               Step {step + 1} of {STEPS.length}
             </Text>
