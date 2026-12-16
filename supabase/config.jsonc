@@ -465,6 +465,11 @@
     // },
   },
 
+  "functions": {
+    // Called by pg_cron, which proves itself with the x-notify-secret header instead of a JWT.
+    "notify": { "verify_jwt": false },
+  },
+
   "analytics": {
     "enabled": true,
     "port": 54327,

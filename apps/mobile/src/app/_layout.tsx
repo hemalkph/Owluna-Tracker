@@ -15,6 +15,7 @@ import { Platform } from 'react-native';
 
 import { CenteredMessage } from '@/components/centered-message';
 import { useAppLock } from '@/lib/app-lock';
+import { registerForPush, useOpenNotesOnTap } from '@/lib/push';
 import { SessionProvider, useProfile, useSession } from '@/lib/session';
 import { encryptedStorage } from '@/lib/supabase';
 import { useColors } from '@/lib/theme';
@@ -73,6 +74,14 @@ function Gate() {
   const isWellness = profile.data?.role === 'wellness';
   // Partner accounts and accounts without a profile don't belong in this app.
   const wrongAccount = signedIn && profile.isSuccess && !isWellness;
+  const onboarded = !!profile.data?.onboarded_at;
+  // Ask about notifications only once she has finished onboarding, never at first launch.
+  const pushReady = signedIn && isWellness && onboarded && !lock.locked;
+
+  useEffect(() => {
+    if (pushReady) registerForPush().catch((e) => console.warn('Push registration failed', e));
+  }, [pushReady]);
+  useOpenNotesOnTap(pushReady);
 
   useEffect(() => {
     if (!wrongAccount) return;
@@ -99,8 +108,6 @@ function Gate() {
       />
     );
   }
-
-  const onboarded = !!profile.data?.onboarded_at;
 
   return (
     <>

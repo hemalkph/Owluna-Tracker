@@ -171,3 +171,46 @@ export async function setCareStatus(
     return { error: "Couldn’t update it. Please try again." };
   return { error: null };
 }
+
+type BrowserSubscription = {
+  endpoint?: unknown;
+  keys?: { p256dh?: unknown; auth?: unknown };
+};
+
+/** Saves this browser's push subscription so care requests can alert him here. */
+export async function savePushSubscription(
+  sub: BrowserSubscription,
+): Promise<FormState> {
+  const endpoint = sub?.endpoint;
+  const p256dh = sub?.keys?.p256dh;
+  const auth = sub?.keys?.auth;
+  if (
+    typeof endpoint !== "string" ||
+    typeof p256dh !== "string" ||
+    typeof auth !== "string"
+  ) {
+    return { error: "This browser didn’t give a usable subscription." };
+  }
+  const supabase = await createClient();
+  // The table only accepts the browsers' own push services, so a bad endpoint fails here.
+  const { error } = await supabase
+    .from("push_subscriptions")
+    .upsert(
+      { endpoint, p256dh, auth },
+      { onConflict: "user_id,endpoint", ignoreDuplicates: true },
+    );
+  if (error) return { error: "Couldn’t turn on alerts. Please try again." };
+  return { error: null };
+}
+
+export async function removePushSubscription(
+  endpoint: string,
+): Promise<FormState> {
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("push_subscriptions")
+    .delete()
+    .eq("endpoint", endpoint);
+  if (error) return { error: "Couldn’t turn off alerts. Please try again." };
+  return { error: null };
+}
