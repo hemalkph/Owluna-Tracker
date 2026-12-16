@@ -1,4 +1,4 @@
-import { Reveal, SoftPress } from '@/components/motion';
+import { Reveal, SoftPress, Stamp } from '@/components/motion';
 import { Panel, Medallion } from '@/components/surface';
 import {
   formatDateKey,
@@ -25,13 +25,15 @@ import {
   Droplet,
   NotebookPen,
   Activity,
+  Check,
 } from 'lucide-react-native';
-import { useState, type ReactNode } from 'react';
+import { useContext, useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
 import { Chip } from '@/components/chip';
+import { ThemeContext } from '@/lib/preferences';
 import { saveErrorMessage, useDailyLog, useSaveDailyLog, type DayLog } from '@/lib/queries';
 import { useProfile } from '@/lib/session';
 import { type, useColors } from '@/lib/theme';
@@ -76,6 +78,8 @@ function LogForm({ date, initial }: { date: DateKey; initial: DayLog | null }) {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const save = useSaveDailyLog();
+  const { reduced } = useContext(ThemeContext);
+  const [saved, setSaved] = useState(false);
   const [pain, setPain] = useState<number | null>(initial?.pain ?? null);
   const [flow, setFlow] = useState<Flow | null>(initial?.flow ?? null);
   const [symptoms, setSymptoms] = useState<string[]>(initial?.symptoms ?? []);
@@ -102,11 +106,18 @@ function LogForm({ date, initial }: { date: DateKey; initial: DayLog | null }) {
       { date, log: { pain, flow, symptoms, note } },
       {
         onSuccess: () => {
-          if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-          close();
+          if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          setSaved(true);
         },
       },
     );
+
+  // Hold the stamp long enough to read, then go back.
+  useEffect(() => {
+    if (!saved) return;
+    const timer = setTimeout(close, reduced ? 500 : 850);
+    return () => clearTimeout(timer);
+  }, [saved, reduced]);
 
   return (
     <View style={[styles.fill, { backgroundColor: c.background, paddingTop: insets.top }]}>
@@ -215,6 +226,17 @@ function LogForm({ date, initial }: { date: DateKey; initial: DayLog | null }) {
           </View>
         </Section>
       </ScrollView>
+
+      {saved && (
+        <View style={[styles.saved, { backgroundColor: c.background }]} accessibilityLiveRegion="polite">
+          <Stamp>
+            <Medallion icon={Check} size={96} />
+          </Stamp>
+          <Text role="alert" style={[type.title, { color: c.success }]}>
+            Saved
+          </Text>
+        </View>
+      )}
     </View>
   );
 }
@@ -271,4 +293,5 @@ const styles = StyleSheet.create({
   },
   private: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
   message: { alignItems: 'center', justifyContent: 'center', gap: spacing[4], padding: spacing[5] },
+  saved: { position: 'absolute', inset: 0, alignItems: 'center', justifyContent: 'center', gap: spacing[4] },
 });

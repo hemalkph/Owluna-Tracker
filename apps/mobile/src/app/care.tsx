@@ -19,7 +19,8 @@ import { ActivityIndicator, Platform, ScrollView, StyleSheet, Text, TextInput, V
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
-import { Reveal, SoftPress } from '@/components/motion';
+import { HoldButton } from '@/components/hold-button';
+import { Reveal, SoftPress, Stamp } from '@/components/motion';
 import { Medallion, Panel } from '@/components/surface';
 import { saveErrorMessage, usePartner, useSendCareRequest } from '@/lib/queries';
 import { type, useColors } from '@/lib/theme';
@@ -77,9 +78,9 @@ export default function Care() {
   } else if (send.isSuccess) {
     body = (
       <View style={styles.sent} accessibilityLiveRegion="polite">
-        <Reveal>
+        <Stamp>
           <Medallion icon={Check} size={96} />
-        </Reveal>
+        </Stamp>
         <Text role="alert" style={[type.title, { color: c.success }]}>
           Sent to {who}
         </Text>
@@ -143,7 +144,7 @@ export default function Care() {
           </Text>
         )}
 
-        <Button label={`Send to ${who}`} disabled={!ready} busy={send.isPending} onPress={submit} />
+        <HoldButton label={`Send to ${who}`} disabled={!ready} busy={send.isPending} onComplete={submit} />
       </>
     );
   }
