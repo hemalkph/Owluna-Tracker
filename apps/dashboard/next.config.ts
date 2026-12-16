@@ -7,6 +7,16 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
+        // No other site may frame the dashboard, so its buttons can't be clicked through a disguise.
+        source: "/:path*",
+        headers: [
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "same-origin" },
+        ],
+      },
+      {
         // Browsers must always fetch the newest service worker, and it may only run our own code.
         source: "/sw.js",
         headers: [
