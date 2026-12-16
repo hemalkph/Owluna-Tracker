@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { colors, type Palette } from './tokens';
+import { colors, mobileColors, type Palette } from './tokens';
 
 // WCAG 2.x relative luminance contrast ratio
 const luminance = (hex: string) => {
@@ -32,8 +32,10 @@ const pairs: [keyof Palette, keyof Palette, number][] = [
   ['predicted', 'surface', 3],
 ];
 
-describe.each(['light', 'dark'] as const)('%s theme contrast', (theme) => {
-  test.each(pairs)('%s on %s ≥ %s', (fg, bg, min) => {
-    expect(contrast(colors[theme][fg], colors[theme][bg])).toBeGreaterThanOrEqual(min);
+describe.each([['dashboard', colors], ['mobile', mobileColors]] as const)('%s contrast', (_, palette) => {
+  describe.each(['light', 'dark'] as const)('%s', (theme) => {
+    test.each(pairs)('%s on %s ≥ %s', (fg, bg, min) => {
+      expect(contrast(palette[theme][fg], palette[theme][bg])).toBeGreaterThanOrEqual(min);
+    });
   });
 });

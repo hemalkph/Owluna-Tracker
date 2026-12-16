@@ -22,3 +22,6 @@ build/
 
 # OS
 .DS_Store
+
+# Local visual QA notes
+/design-qa.md

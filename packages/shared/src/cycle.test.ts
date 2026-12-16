@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { computeCycleStats, currentCycleDay, predictNextPeriod } from './cycle';
+import { cycleHistory, computeCycleStats, currentCycleDay, predictNextPeriod } from './cycle';
 import type { PeriodEntry } from './types';
 
 const defaults = { cycleLength: 28, periodLength: 5 };
@@ -91,4 +91,12 @@ test('currentCycleDay counts the start day as day 1', () => {
 test('currentCycleDay ignores a period logged in the future', () => {
   expect(currentCycleDay([e('2026-01-01'), e('2026-02-01')], '2026-01-10')).toBe(10);
   expect(currentCycleDay([e('2026-02-01')], '2026-01-10')).toBeNull();
+});
+
+test('history skips a 120-day gap and keeps normal cycles on either side', () => {
+  const history = cycleHistory([e('2026-06-26'), e('2026-05-29'), e('2026-01-29'), e('2026-01-01', '2026-01-05')]);
+  expect(history).toEqual([
+    { startDate: '2026-05-29', lastDay: '2026-06-25', days: 28, recorded: null },
+    { startDate: '2026-01-01', lastDay: '2026-01-28', days: 28, recorded: 5 },
+  ]);
 });

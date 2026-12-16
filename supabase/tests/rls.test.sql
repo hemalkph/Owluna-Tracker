@@ -4,7 +4,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(66);
+select plan(68);
 
 -- Fictional users, separate from seed.sql
 insert into auth.users (id, email) values
@@ -78,6 +78,11 @@ select is(public.partner_display_name(), 'Luna', 'connected partner sees her dis
 
 reset role; select pg_temp.login('luna');
 select is((select count(*)::int from daily_logs), 4, 'luna_reads_own_logs');
+select lives_ok($$ insert into daily_logs (log_date, pain) values ('2026-01-03', 7)
+  on conflict (user_id, log_date) do update set log_date = excluded.log_date, pain = excluded.pain $$,
+  'she saves a day with an upsert');
+select is((select pain from daily_logs where log_date = '2026-01-03'), 7::smallint, 'the upsert updates her existing day');
+update daily_logs set pain = 6 where log_date = '2026-01-03';
 select is(public.partner_display_name(), 'Owl', 'she sees her partner''s display name');
 update sharing_permissions set share_pain = true where user_id = auth.uid();
 

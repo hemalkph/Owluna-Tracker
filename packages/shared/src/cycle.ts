@@ -12,9 +12,23 @@ const RECENT_CYCLES = 6;
 const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 const byStart = (entries: PeriodEntry[]) => [...entries].sort((a, b) => a.startDate.localeCompare(b.startDate));
 
+const validLength = (days: number) => days >= MIN_CYCLE && days <= MAX_CYCLE;
+
+/** Compare only completed cycles in the same range used for predictions. */
+export function cycleHistory(entries: PeriodEntry[]) {
+  const sorted = byStart(entries);
+  return sorted.slice(0, -1).flatMap(({ startDate, endDate }, index) => {
+    const next = sorted[index + 1].startDate;
+    const days = daysBetween(startDate, next);
+    if (!validLength(days)) return [];
+    const recorded = endDate ? Math.min(days, daysBetween(startDate, endDate) + 1) : null;
+    return [{ startDate, lastDay: addDays(next, -1), days, recorded }];
+  }).reverse();
+}
+
 function validRecentLengths(sorted: PeriodEntry[]) {
   const all = sorted.slice(1).map((entry, i) => daysBetween(sorted[i].startDate, entry.startDate));
-  const valid = all.filter((n) => n >= MIN_CYCLE && n <= MAX_CYCLE);
+  const valid = all.filter(validLength);
   return { all, valid, recent: valid.slice(-RECENT_CYCLES) };
 }
 
