@@ -2,6 +2,7 @@ import type { Session } from '@supabase/supabase-js';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
+import { forgetGoogleAccount } from './google';
 import { supabase } from './supabase';
 
 type SessionState = {
@@ -35,6 +36,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setNotice(message ?? null);
     // Local scope: signing out here must not sign the same account out on other devices.
     await supabase.auth.signOut({ scope: 'local' });
+    await forgetGoogleAccount();
   };
 
   return (

@@ -31,7 +31,9 @@ export async function updateSession(request: NextRequest) {
   // Nothing may run between creating the client and this call, or sessions drop at random.
   const { data } = await supabase.auth.getClaims();
 
-  if (!data?.claims && request.nextUrl.pathname !== "/login") {
+  // /auth/callback is where Google returns him, before he has a session.
+  const open = ["/login", "/auth/callback"].includes(request.nextUrl.pathname);
+  if (!data?.claims && !open) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.search = "";
